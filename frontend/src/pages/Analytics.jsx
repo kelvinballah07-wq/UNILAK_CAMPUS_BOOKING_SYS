@@ -9,15 +9,19 @@ import { useAuth } from '../auth'
 
 // One series per chart, so one hue; text stays in text colours.
 
-function Stat({ label, value, note, suffix = '' }) {
+function Stat({ label, value, note, suffix = '', onClick }) {
   const shown = useCountUp(value)
-  return (
-    <div className="stat">
+  const body = (
+    <>
       <span className="stat-label">{label}</span>
       <span className="stat-value">{shown}{value === '—' ? '' : suffix}</span>
       {note && <span className="stat-note">{note}</span>}
-    </div>
+    </>
   )
+  // A tile with onClick opens the list behind it, like clicking a bar.
+  return onClick
+    ? <button type="button" className="stat stat-link" onClick={onClick}>{body}</button>
+    : <div className="stat">{body}</div>
 }
 
 function ChartTooltip({ active, payload, label, unit, labelFormat, hint }) {
@@ -44,7 +48,9 @@ const clickedIndex = (state) => {
  * Pop-up listing the bookings behind one bar: who booked, what they booked, and when.
  * `filter` is sent to /analytics/bookings, e.g. { hour: 6 } or { resource_id: 3 }.
  */
-function BarDetails({ title, subtitle, filter, days, onClose }) {
+const UPCOMING_FILTER = { upcoming: 1 } // stable object, so the pop-up loads once
+
+function BarDetails({ title, subtitle, filter, days, onClose, empty }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -62,7 +68,7 @@ function BarDetails({ title, subtitle, filter, days, onClose }) {
       <p className="muted">{subtitle}</p>
       <Alert onClose={() => setError('')}>{error}</Alert>
       {rows === null && !error ? <Skeleton rows={4} /> : rows && rows.length === 0 ? (
-        <Empty>No bookings here in the last {days} days.</Empty>
+        <Empty>{empty || `No bookings here in the last ${days} days.`}</Empty>
       ) : rows && (
         <>
           <div className="bar-summary">
@@ -203,6 +209,14 @@ export default function Analytics() {
         <Stat label="Suspended students" value={t.suspended_students} note={`${t.low_score_students} with score below 70`} />
         <Stat label="Damaged returns" value={t.damaged_returns} note="damaged or missing parts at return" />
         <Stat label="Waiting-list requests" value={t.waitlist_requests} note="students who wanted a taken time" />
+        <Stat label="Upcoming bookings" value={t.upcoming ?? 0}
+          note={`next ${t.upcoming_days ?? 7} days${t.upcoming_pending ? `, ${t.upcoming_pending} waiting for approval` : ''}`}
+          onClick={() => setDetails({
+            title: 'Upcoming bookings',
+            subtitle: `Approved or waiting for approval, starting in the next ${t.upcoming_days ?? 7} days.`,
+            filter: UPCOMING_FILTER,
+            empty: `Nothing booked for the next ${t.upcoming_days ?? 7} days.`,
+          })} />
       </div>
 
       <div className="chart-grid">

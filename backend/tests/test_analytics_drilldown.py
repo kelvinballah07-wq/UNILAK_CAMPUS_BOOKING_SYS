@@ -61,3 +61,29 @@ def test_hour_bar_lists_students_and_equipment_for_that_hour(client):
     assert kigali["count"] == 2
     assert client.get("/api/analytics/bookings?hour=25", headers=lab).status_code == 400
     assert client.get("/api/analytics/bookings?hour=6", headers=login(client, "alice@x.rw")).status_code == 403
+
+
+def test_upcoming_bookings_tile_and_list(client, app):
+    from datetime import timedelta
+    from app.extensions import db
+    from app.models import Booking, Resource, User
+    from app.utils import utcnow
+    with app.app_context():
+        staff = User(full_name="Admin U", email="upadmin@unilak.ac.rw", role="admin", email_verified=True)
+        staff.set_password("Password123")
+        st = User(full_name="Stu U", email="upstu@unilak.ac.rw", role="student", email_verified=True, reg_number="R9")
+        st.set_password("Password123")
+        r = Resource(name="Maths room", area="library", resource_type="room", is_equipment=False, requires_approval=False)
+        db.session.add_all([staff, st, r]); db.session.flush()
+        now = utcnow()
+        def add(days, status):
+            db.session.add(Booking(user_id=st.id, resource_id=r.id, status=status,
+                                   start_time=now + timedelta(days=days), end_time=now + timedelta(days=days, hours=3)))
+        add(3, "approved"); add(5, "pending"); add(10, "approved"); add(2, "cancelled")
+        db.session.commit()
+    tok = client.post("/api/auth/login", json={"email": "upadmin@unilak.ac.rw", "password": "Password123"}).get_json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    t = client.get("/api/analytics/summary", headers=h).get_json()["totals"]
+    assert t["bookings"] == 0 and t["upcoming"] == 2 and t["upcoming_pending"] == 1
+    items = client.get("/api/analytics/bookings?upcoming=1", headers=h).get_json()["items"]
+    assert [i["status"] for i in items] == ["approved", "pending"]

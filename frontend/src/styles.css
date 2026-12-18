@@ -459,6 +459,10 @@ td select { width: auto; padding: 5px 8px; }
 .stat-label { color: var(--muted); font-size: 0.88rem; font-weight: 600; }
 .stat-value { font-family: var(--font-serif); font-size: 2.2rem; font-weight: 600; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stat-note { color: var(--muted); font-size: 0.84rem; }
+.stat-link { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color 0.2s var(--ease), transform 0.2s var(--ease); }
+.stat-link:hover { border-color: var(--blue); transform: translateY(-1px); }
+.stat-link:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.stat-link .stat-note::after { content: ' · View list'; color: var(--blue); font-weight: 600; }
 .chart-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; }
 .chart-tip { padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow-2); }
 .table-toggle summary { margin: 12px 0; color: var(--blue); font-weight: 600; cursor: pointer; }

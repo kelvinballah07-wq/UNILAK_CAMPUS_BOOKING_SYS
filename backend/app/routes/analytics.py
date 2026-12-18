@@ -16,6 +16,17 @@ bp = Blueprint("analytics", __name__, url_prefix="/api/analytics")
 
 USED_STATUSES = ("approved", "checked_out", "completed")
 HOUR_STATUSES = USED_STATUSES + ("no_show",)  # what the "bookings by hour" chart counts
+UPCOMING_STATUSES = ("pending", "approved")  # future bookings that are still going ahead
+UPCOMING_DAYS = 7
+
+
+def _upcoming_query(now, area):
+    """Bookings starting in the next UPCOMING_DAYS days that are approved or waiting for approval."""
+    query = (Booking.query.join(Resource, Booking.resource_id == Resource.id)
+             .filter(Booking.start_time >= now,
+                     Booking.start_time < now + timedelta(days=UPCOMING_DAYS),
+                     Booking.status.in_(UPCOMING_STATUSES)))
+    return query.filter(Resource.area == area) if area else query
 
 
 def _period():
@@ -134,6 +145,10 @@ def summary_data():
 
     students = User.query.filter_by(role="student").all()
 
+    upcoming = _upcoming_query(now, area).with_entities(Booking.status).all()
+    upcoming_total = len(upcoming)
+    upcoming_pending = sum(1 for (status,) in upcoming if status == "pending")
+
     return {
         "period_days": days,
         "area": area,
@@ -154,6 +169,9 @@ def summary_data():
             "low_score_students": sum(1 for s in students if s.reliability_score < 70),
             "damaged_returns": sum(1 for log in returns if log.return_condition in ("damaged", "missing_parts")),
             "waitlist_requests": sum(row["waitlist_requests"] for row in utilization),
+            "upcoming": upcoming_total,
+            "upcoming_pending": upcoming_pending,
+            "upcoming_days": UPCOMING_DAYS,
         },
         "by_status": dict(by_status),
         "by_hour": [{"hour": h, "bookings": c} for h, c in enumerate(by_hour)],
@@ -175,6 +193,9 @@ def bookings_for_chart():
     days, tz_offset = _period()
     since = now - timedelta(days=days)
     area = _area()
+    if request.args.get("upcoming"):
+        rows = [b.to_dict() for b in _upcoming_query(now, area).order_by(Booking.start_time).all()]
+        return jsonify({"count": len(rows), "items": rows[:500]})
     query = (Booking.query.join(Resource, Booking.resource_id == Resource.id)
              .filter(Booking.start_time >= since, Booking.start_time < now))
     if area:
