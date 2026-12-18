@@ -151,6 +151,8 @@ def create_app(config_overrides=None):
         user.department = None
         user.email_verified = True
         user.set_password(password)
+        user.failed_logins = 0      # also unlocks an account locked by wrong passwords
+        user.locked_until = None
         db.session.commit()
         click.echo(f"Administrator ready: {email}. Sign in and add staff from the Users page.")
 

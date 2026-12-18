@@ -46,6 +46,9 @@ def send_email(to, subject, text, html=None):
         outbox.append({"to": to, "subject": subject, "text": text})
         return
 
+    if cfg.get("BREVO_API_KEY"):
+        return _send_with_brevo(cfg, to, subject, text, html)
+
     if not cfg.get("MAIL_SERVER"):
         banner = "=" * 70
         print(f"\n{banner}\nEMAIL (not sent: MAIL_SERVER is not set)\nTo: {to}\n"
@@ -73,6 +76,35 @@ def send_email(to, subject, text, html=None):
         server.send_message(msg)
     finally:
         server.quit()
+
+
+def _send_with_brevo(cfg, to, subject, text, html):
+    """Send through Brevo's HTTPS API (port 443). Used on hosts that block SMTP ports,
+    such as Render's free plan. Needs BREVO_API_KEY and a sender verified in Brevo."""
+    import json
+    import urllib.error
+    import urllib.request
+    from email.utils import parseaddr
+
+    name, address = parseaddr(cfg["MAIL_FROM"])
+    body = {
+        "sender": {"name": name or "Campus Booking", "email": address},
+        "to": [{"email": to}],
+        "subject": subject,
+        "textContent": text,
+    }
+    if html:
+        body["htmlContent"] = html
+    request_ = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(), method="POST",
+        headers={"api-key": cfg["BREVO_API_KEY"], "Content-Type": "application/json",
+                 "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request_, timeout=20) as response:
+            response.read()
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode(errors="replace")[:300]
+        raise RuntimeError(f"Brevo refused the email ({err.code}): {detail}") from err
 
 
 def send_verification_email(user, link):

@@ -6,3 +6,10 @@ __pycache__/
 venv/
 *.db
 .pytest_cache/
+
+# Local databases, uploads and editor files
+instance/
+*.sqlite3
+.DS_Store
+.vscode/
+.idea/

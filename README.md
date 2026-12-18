@@ -393,6 +393,7 @@ Every demo account's password is **`Password123`**. The demo accounts are alread
 | `WARNING: no DATABASE_URL found ... using a local SQLite file` | `backend\.env` is missing. Run `Copy-Item .env.example .env` in the backend folder, then restart Flask. |
 | `no such table: users` | Same cause: Flask is using an empty SQLite file. Restore `.env` as above. |
 | `Unknown column 'users.photo_key'` (or another new column) | The database is older than the code. Run `python -m flask --app wsgi upgrade-db`. |
+| Emails never arrive from Render | Render's free plan blocks SMTP. Use `BREVO_API_KEY` with a sender verified in Brevo (see Deploying). Errors appear in Render's **Logs**. |
 | `RuntimeError: Unsafe production settings` | `APP_ENV=production` is set and a setting is unsafe. The message lists what to fix (usually the secret keys or `CORS_ORIGINS`). On your laptop, leave `APP_ENV` out. |
 | "This account is locked after too many wrong passwords" | 5 wrong passwords in a row. Wait 15 minutes, or use **Forgot password**, which unlocks it. |
 | `npm error enoent Could not read package.json` | npm was run in the backend folder. Run it in `frontend`. |
@@ -408,7 +409,7 @@ cd backend
 pytest
 ```
 
-There are **51 tests**, and they run on SQLite by default. To run them on MySQL, create an empty
+There are **52 tests**, and they run on SQLite by default. To run them on MySQL, create an empty
 `booking_test` database first. The tests create and drop the tables in it.
 
 ```powershell
@@ -445,62 +446,75 @@ handled by `run_checks()` in `backend/app/services/checks.py`. It runs:
 
 ## Deploying
 
-The live site has three parts: a hosted **MySQL** database, the **Flask API** (for example on Render)
-and the **React site** (for example on Vercel). On the live server set `APP_ENV=production`. The app
-then **refuses to start** with settings that are only safe on a laptop, and lists what to fix:
-default secret keys, CORS open to every site, no MySQL, or a `localhost` frontend address.
+The live site has three parts: the database on **TiDB Cloud**, the **Flask API** on **Render** and
+the **React site** on **Vercel**, all on free plans. On the live server set `APP_ENV=production`. The
+app then **refuses to start** with settings that are only safe on a laptop, and lists what to fix:
+default secret keys, CORS open to every site, no MySQL, no email, or a `localhost` frontend address.
 
-### 1. Database
+Two limits of Render's free plan shape the steps below:
+- **No SMTP email.** Free services can't use port 587, so email goes through **Brevo's** HTTPS API.
+- **No server shell.** The one-time setup commands run from your laptop, connected to TiDB.
 
-Create a MySQL database on a host such as TiDB Cloud, Aiven or Railway and copy its connection
-address. Hosts that require SSL tell you what to add to the address.
+### 1. Database (TiDB Cloud)
 
-### 2. Backend (Render)
+1. At tidbcloud.com create a free **Serverless** cluster, then open **Connect**.
+2. Generate a password, and note the **Host**, **Port** (4000) and **User** (it looks like `2aBcD3eF.root`).
+3. In the SQL editor, run `CREATE DATABASE booking_system;`
+4. Your address is then
+   `mysql+pymysql://USER:PASSWORD@HOST:4000/booking_system`.
+   The app turns on the encrypted connection TiDB requires by itself.
 
-- New **Web Service** from your GitHub repository. Root directory `backend`.
+### 2. Email (Brevo)
+
+1. Create a free account at brevo.com (300 emails a day).
+2. **Settings → Senders:** add your Gmail address and confirm it from your inbox.
+3. **SMTP & API → API keys:** generate a key (it starts with `xkeysib-`).
+
+### 3. Backend (Render)
+
+- **New → Web Service** from your GitHub repository. Root directory `backend`, plan **Free**.
 - Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn wsgi:app`
-- **Environment:** copy every setting from `backend/.env.production.example` and fill it in:
-  `APP_ENV`, `DATABASE_URL`, `SECRET_KEY` and `JWT_SECRET_KEY` (two **different** values from
+- Start command: `gunicorn wsgi:app --workers 2 --timeout 60`
+- **Environment:** add every setting in `backend/.env.production.example`: `APP_ENV`,
+  `DATABASE_URL`, `SECRET_KEY` and `JWT_SECRET_KEY` (two **different** values from
   `python -c "import secrets; print(secrets.token_hex(32))"`), `CORS_ORIGINS` and `FRONTEND_URL`
-  (your Vercel address), the `MAIL_*` settings, and `CRON_TOKEN`.
-- Once it has deployed, open the service's **Shell** and run:
+  (your Vercel address, e.g. `https://unilak-campus-booking.vercel.app`), `BREVO_API_KEY`,
+  `MAIL_FROM` and `CRON_TOKEN`. Python 3.12 comes from `backend/.python-version`.
 
-  ```bash
-  flask --app wsgi init-db          # tables and default opening hours
-  flask --app wsgi create-admin     # asks for the email, name and a password you choose
-  flask --app wsgi seed-resources   # optional: the sample library and laboratory resources
-  ```
+### 4. One-time setup, from your laptop
 
-  `seed` is disabled in production, because it creates demo accounts whose password is published in
-  this README. Sign in as the administrator, add staff accounts (students register themselves), and set
-  each staff member's department on the Users page.
-- When you deploy a newer version later, run `flask --app wsgi upgrade-db` in the Shell once.
+In PowerShell, in the `backend` folder, point the commands at TiDB for this window only. Your
+`.env` file is not changed:
 
-### 3. Frontend (Vercel)
+```powershell
+$env:DATABASE_URL = "mysql+pymysql://USER:PASSWORD@HOST:4000/booking_system"
+python -m flask --app wsgi init-db          # tables and default opening hours
+python -m flask --app wsgi create-admin     # your administrator, with a password you choose
+python -m flask --app wsgi seed-resources   # optional: the sample resources
+Remove-Item Env:DATABASE_URL                # back to your local database
+```
 
-- New project from the same repository. Root directory `frontend`.
-- Environment variable `VITE_API_URL` = the Render address, without `/api` (for example
-  `https://campus-booking-api.onrender.com`).
+Never run `seed` against TiDB: it creates demo accounts whose password is in this README. When you
+deploy a newer version later, run `upgrade-db` the same way.
+
+### 5. Frontend (Vercel)
+
+- **Add New → Project** from the same repository. Root directory `frontend`, framework **Vite**.
+- Environment variable `VITE_API_URL` = your Render address, without `/api` (for example
+  `https://unilak-campus-booking-api.onrender.com`).
 - `vercel.json` already sends every page to `index.html`, so refreshing a page works.
+- If Vercel gives a different address from the one in Render's `CORS_ORIGINS` and `FRONTEND_URL`,
+  update those two settings on Render.
 
-### 4. Scheduled checks (cron-job.org)
+### 6. Scheduled checks (cron-job.org)
 
 Reminders, no-shows, overdue alerts, expired requests and time-based maintenance flags are handled by
 the scheduled checks. Free servers sleep when nobody visits, so an outside timer must run them:
 
-- At [cron-job.org](https://cron-job.org) (free), create a job that calls
+- At cron-job.org (free), create a job that calls
   `https://YOUR-API.onrender.com/api/cron/run-checks?token=YOUR_CRON_TOKEN` **every 5 minutes**.
 - It also keeps the free server awake, so the site answers quickly.
 - Without `CRON_TOKEN` the address is switched off (404), and a wrong token is refused.
-
-### 5. Email
-
-On the live site students cannot confirm their accounts without real email. With Gmail:
-
-1. Turn on 2-Step Verification for the account.
-2. Create an **App Password** (Google Account → Security → App passwords).
-3. Put the address and the app password in the `MAIL_*` settings.
 
 ### Security on the live site
 
@@ -509,8 +523,8 @@ On the live site students cannot confirm their accounts without real email. With
   most 5 sign-up, verification or reset emails an hour.
 - **HTTPS** is provided by Render and Vercel, which the camera scanning also needs. The API sends
   security headers, including HSTS in production.
-- **Secrets** live only in the host's environment settings, never in GitHub. `.env` files are
-  excluded from the zip and should be in `.gitignore`.
+- **Secrets** live only in the hosts' environment settings, never in GitHub. `.env` files are
+  ignored by `.gitignore`.
 
 ---
 
@@ -532,7 +546,7 @@ booking-system/
 │   │   ├── services/        booking, scan, scoring, maintenance, checks, notify, mailer, tokens,
 │   │   │                    hours (opening hours), waitlist
 │   │   └── seed.py          demo data
-│   ├── tests/               pytest suite (51 tests)
+│   ├── tests/               pytest suite (52 tests)
 │   ├── requirements.txt
 │   ├── .env.example         copy to .env on your laptop
 │   ├── .env.production.example   the settings for the live server

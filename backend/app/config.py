@@ -18,7 +18,13 @@ class Config:
     # MySQL example: mysql+pymysql://user:password@host:3306/booking_system
     # Falls back to a local SQLite file so the app runs with no setup.
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL") or "sqlite:///booking.db"
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    # pool_recycle: hosted databases (TiDB Cloud) close idle connections after a few minutes
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
+    # TiDB Cloud (and DB_SSL=1) need an encrypted connection; certifi supplies the
+    # certificate authorities on every system, Windows included.
+    if "tidbcloud.com" in SQLALCHEMY_DATABASE_URI or os.getenv("DB_SSL") == "1":
+        import certifi
+        SQLALCHEMY_ENGINE_OPTIONS["connect_args"] = {"ssl": {"ca": certifi.where()}}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Largest upload accepted (profile photos). The app resizes photos before upload.
@@ -44,6 +50,9 @@ class Config:
     MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "1") == "1"
     MAIL_USE_SSL = os.getenv("MAIL_USE_SSL", "0") == "1"
     MAIL_FROM = os.getenv("MAIL_FROM", "") or MAIL_USERNAME or "no-reply@campus-booking.local"
+    # Email over HTTPS with Brevo (free plan: 300 emails a day). Needed on Render's free plan,
+    # which blocks the SMTP ports. When set, it is used instead of MAIL_SERVER.
+    BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 
     VERIFY_TOKEN_HOURS = 24
     RESET_TOKEN_MINUTES = 60

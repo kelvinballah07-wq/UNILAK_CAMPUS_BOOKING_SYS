@@ -30,6 +30,9 @@ def check_production_config(config):
         problems.append("CORS_ORIGINS must list your frontend's address, e.g. https://your-app.vercel.app")
     if str(config.get("SQLALCHEMY_DATABASE_URI", "")).startswith("sqlite"):
         problems.append("DATABASE_URL must point to your MySQL database.")
+    if not (config.get("BREVO_API_KEY") or config.get("MAIL_SERVER")):
+        problems.append("Email is not set up: set BREVO_API_KEY (or MAIL_SERVER). Students confirm "
+                        "their accounts by email.")
     if "localhost" in str(config.get("FRONTEND_URL", "")):
         problems.append("FRONTEND_URL must be your frontend's public address (it is used in emailed links).")
     return problems

@@ -12,6 +12,7 @@ GOOD = {
     "CORS_ORIGINS": ["https://campus-booking.vercel.app"],
     "SQLALCHEMY_DATABASE_URI": "mysql+pymysql://u:p@db.example.com/booking",
     "FRONTEND_URL": "https://campus-booking.vercel.app",
+    "BREVO_API_KEY": "xkeysib-test",
 }
 
 
@@ -104,3 +105,37 @@ def test_create_admin_and_no_demo_seed_in_production(app):
     assert User.query.filter_by(email="admin@unilak.ac.rw").first() is None
     ok = runner.invoke(args=["seed-resources"])
     assert ok.exit_code == 0 and "sample resources" in ok.output
+
+
+def test_brevo_api_is_used_when_configured(app, monkeypatch):
+    import json
+    import urllib.request
+    from app.services import mailer
+    sent = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def fake_urlopen(req, timeout):
+        sent["url"] = req.full_url
+        sent["key"] = req.headers["Api-key"]
+        sent["body"] = json.loads(req.data)
+        return Reply()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    app.config.update(TESTING=False, BREVO_API_KEY="xkeysib-abc",
+                      MAIL_FROM="Campus Booking <kelvin@gmail.com>")
+    try:
+        mailer.send_email("student@x.rw", "Hello", "Plain text", "<p>Hi</p>")
+    finally:
+        app.config.update(TESTING=True, BREVO_API_KEY="")
+    assert sent["url"] == "https://api.brevo.com/v3/smtp/email" and sent["key"] == "xkeysib-abc"
+    assert sent["body"]["sender"] == {"name": "Campus Booking", "email": "kelvin@gmail.com"}
+    assert sent["body"]["to"] == [{"email": "student@x.rw"}] and sent["body"]["htmlContent"] == "<p>Hi</p>"
