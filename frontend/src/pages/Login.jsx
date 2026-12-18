@@ -4,12 +4,13 @@ import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
 import AuthShell from '../components/AuthShell'
 import { Alert, PasswordField } from '../components/ui'
+import { rememberChoice } from '../session'
 
 export default function Login() {
   const { user, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [form, setForm] = useState({ email: '', password: '' })
+  const [form, setForm] = useState({ email: '', password: '', remember: rememberChoice() })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(location.state?.notice || '')
   const [unverified, setUnverified] = useState(false)
@@ -25,7 +26,7 @@ export default function Login() {
     setUnverified(false)
     try {
       const { data } = await api.post('/auth/login', form)
-      signIn(data.token, data.user)
+      signIn(data.token, data.user, form.remember)
       navigate(data.user.role === 'student' ? '/resources' : '/approvals')
     } catch (err) {
       setError(errorMessage(err))
@@ -61,6 +62,11 @@ export default function Login() {
         <PasswordField label="Password" autoComplete="current-password" value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           aside={<Link to="/forgot-password" className="small">Forgot password?</Link>} />
+        <label className="check remember">
+          <input type="checkbox" checked={form.remember}
+            onChange={(e) => setForm({ ...form, remember: e.target.checked })} />
+          Remember me for 30 days
+        </label>
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? <span className="spinner" aria-label="Signing in" /> : 'Sign in'}
         </button>

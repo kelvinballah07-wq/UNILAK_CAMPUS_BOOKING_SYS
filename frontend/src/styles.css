@@ -286,6 +286,7 @@ input:disabled { background: var(--paper); color: var(--muted); }
 label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; font-size: 0.92rem; font-weight: 600; color: var(--ink); }
 label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
 label.check input { width: auto; accent-color: var(--blue); }
+label.check.remember { margin: 2px 0 4px; color: var(--muted); font-size: 0.92rem; cursor: pointer; }
 .hint { font-weight: 400; color: var(--muted); font-size: 0.82rem; }
 .row { display: flex; gap: 10px; align-items: center; }
 .row input { flex: 1; }

@@ -44,8 +44,12 @@ def _send_verification(user):
         return False
 
 
-def _session(user):
-    return {"token": create_access_token(identity=str(user.id)), "user": user.to_dict()}
+def _session(user, remember=False):
+    """A sign-in token: 12 hours normally, REMEMBER_ME_DAYS days when "Remember me" is ticked."""
+    expires = timedelta(days=rules.REMEMBER_ME_DAYS) if remember else None
+    token = create_access_token(identity=str(user.id), expires_delta=expires) if expires \
+        else create_access_token(identity=str(user.id))
+    return {"token": token, "user": user.to_dict(), "remember": bool(remember)}
 
 
 @bp.post("/register")
@@ -125,7 +129,7 @@ def login():
     if not user.email_verified:
         raise ApiError("Confirm your email address first. Check your inbox for the link.",
                        403, "email_not_verified")
-    return jsonify(_session(user))
+    return jsonify(_session(user, remember=data.get("remember") is True))
 
 
 @bp.post("/forgot-password")

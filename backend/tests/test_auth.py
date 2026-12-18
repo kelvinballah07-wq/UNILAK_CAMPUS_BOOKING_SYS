@@ -144,3 +144,21 @@ def test_students_cannot_change_their_registration_number(client):
     assert res.status_code == 200 and res.get_json()["reg_number"] == "UNILAK/2023/0042"
     staff_try = client.put(url, headers=headers, json={"reg_number": "X"})
     assert staff_try.status_code == 403
+
+
+def test_remember_me_gives_a_longer_session(client, app):
+    from flask_jwt_extended import decode_token
+    from app.models import User
+    from app.extensions import db
+    with app.app_context():
+        u = User(full_name="Rem", email="rem@unilak.ac.rw", role="student", email_verified=True)
+        u.set_password("Password123")
+        db.session.add(u); db.session.commit()
+    short = client.post("/api/auth/login", json={"email": "rem@unilak.ac.rw", "password": "Password123"}).get_json()
+    long = client.post("/api/auth/login", json={"email": "rem@unilak.ac.rw", "password": "Password123",
+                                                "remember": True}).get_json()
+    assert short["remember"] is False and long["remember"] is True
+    with app.app_context():
+        s, l = decode_token(short["token"]), decode_token(long["token"])
+    assert (s["exp"] - s["iat"]) == 12 * 3600
+    assert (l["exp"] - l["iat"]) == 30 * 24 * 3600

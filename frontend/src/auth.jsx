@@ -1,19 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import api from './api'
+import { clearToken, getToken, saveToken } from './session'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(!!localStorage.getItem('token'))
+  const [loading, setLoading] = useState(!!getToken())
 
   const refresh = useCallback(async () => {
-    if (!localStorage.getItem('token')) return setLoading(false)
+    if (!getToken()) return setLoading(false)
     try {
       const { data } = await api.get('/auth/me')
       setUser(data)
     } catch {
-      localStorage.removeItem('token')
+      clearToken()
       setUser(null)
     } finally {
       setLoading(false)
@@ -22,13 +23,13 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { refresh() }, [refresh])
 
-  const signIn = useCallback((token, userData) => {
-    localStorage.setItem('token', token)
+  const signIn = useCallback((token, userData, remember = false) => {
+    saveToken(token, remember)
     setUser(userData)
   }, [])
 
   const logout = () => {
-    localStorage.removeItem('token')
+    clearToken()
     setUser(null)
   }
 
