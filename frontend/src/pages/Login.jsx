@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import api, { errorMessage } from '../api'
+import { useAuth } from '../auth'
+import AuthShell from '../components/AuthShell'
+import { Alert, PasswordField } from '../components/ui'
+
+export default function Login() {
+  const { user, signIn } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState(location.state?.notice || '')
+  const [unverified, setUnverified] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  if (user) return <Navigate to="/resources" replace />
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setUnverified(false)
+    try {
+      const { data } = await api.post('/auth/login', form)
+      signIn(data.token, data.user)
+      navigate(data.user.role === 'student' ? '/resources' : '/approvals')
+    } catch (err) {
+      setError(errorMessage(err))
+      setUnverified(err?.response?.data?.code === 'email_not_verified')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const resend = async () => {
+    try {
+      const { data } = await api.post('/auth/resend-verification', { email: form.email })
+      setError('')
+      setUnverified(false)
+      setNotice(data.message)
+    } catch (err) { setError(errorMessage(err)) }
+  }
+
+  return (
+    <AuthShell>
+      <form className="auth-card" onSubmit={submit}>
+        <h1>Sign in</h1>
+        <p className="muted">Use your university email.</p>
+        <Alert kind="success">{notice}</Alert>
+        <Alert>
+          {error}
+          {unverified && <button type="button" className="link-btn" onClick={resend}>Resend the verification email</button>}
+        </Alert>
+        <label>Email
+          <input type="email" autoComplete="email" required value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        </label>
+        <PasswordField label="Password" autoComplete="current-password" value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          aside={<Link to="/forgot-password" className="small">Forgot password?</Link>} />
+        <button className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? <span className="spinner" aria-label="Signing in" /> : 'Sign in'}
+        </button>
+        <p className="muted small center">New here? <Link to="/register">Create a student account</Link></p>
+      </form>
+    </AuthShell>
+  )
+}
