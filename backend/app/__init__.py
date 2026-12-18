@@ -79,6 +79,48 @@ def create_app(config_overrides=None):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
+    @app.get("/api/health")
+    def health():
+        """Is the API up, and can it reach the database? Says what is wrong without secrets."""
+        from sqlalchemy import inspect, text
+        info = {"api": "ok", "production": bool(app.config.get("IS_PRODUCTION")),
+                "email": "brevo" if app.config.get("BREVO_API_KEY") else
+                         "smtp" if app.config.get("MAIL_SERVER") else "not set (printed to log)"}
+        try:
+            db.session.execute(text("SELECT 1"))
+            tables = set(inspect(db.engine).get_table_names())
+            needed = {"users", "resources", "bookings", "usage_logs", "notifications", "opening_hours",
+                      "closures", "waitlist_entries", "profile_photos", "score_events",
+                      "maintenance_records"}
+            missing = sorted(needed - tables)
+            info["database"] = "ok" if not missing else "connected, but tables are missing"
+            if missing:
+                info["missing_tables"] = missing
+                info["fix"] = "Run: flask --app wsgi init-db (with DATABASE_URL pointing here)"
+            else:
+                cols = {c["name"] for c in inspect(db.engine).get_columns("users")}
+                if "failed_logins" not in cols:
+                    info["database"] = "connected, but older than the code"
+                    info["fix"] = "Run: flask --app wsgi upgrade-db (with DATABASE_URL pointing here)"
+                else:
+                    info["admins"] = User.query.filter_by(role="admin").count()
+            status = 200 if info["database"] == "ok" else 503
+        except Exception as err:  # noqa: BLE001
+            db.session.rollback()
+            text_ = str(err)
+            hint = "Check DATABASE_URL (host, port 4000, user with its prefix, password, database name)."
+            if "insecure transport" in text_ or "SSL" in text_ or "ssl" in text_:
+                hint = "TiDB needs SSL: deploy the latest code (config.py turns SSL on for tidbcloud.com)."
+            elif "Access denied" in text_:
+                hint = "Wrong TiDB user or password in DATABASE_URL (the user looks like 2aBcD3eF.root)."
+            elif "Unknown database" in text_:
+                hint = "The database name in DATABASE_URL does not exist: CREATE DATABASE booking_system;"
+            elif "Can't connect" in text_ or "timed out" in text_:
+                hint = "Cannot reach the database host: check the host and port 4000 in DATABASE_URL."
+            info.update(database="error", error_type=type(err).__name__, fix=hint)
+            status = 503
+        return jsonify(info), status
+
     @app.route("/api/cron/run-checks", methods=["GET", "POST"])
     def cron_run_checks():
         """For an outside scheduler (e.g. cron-job.org) every few minutes. It runs reminders,
@@ -92,7 +134,13 @@ def create_app(config_overrides=None):
             return jsonify({"error": "Wrong token."}), 403
         from .services.checks import run_checks
         _last_checks["at"] = time.time()
-        return jsonify({"ok": True, **run_checks()})
+        try:
+            return jsonify({"ok": True, **run_checks()})
+        except Exception as err:  # noqa: BLE001 - report the kind of failure, never secrets
+            db.session.rollback()
+            app.logger.exception("Cron checks failed")
+            return jsonify({"ok": False, "error_type": type(err).__name__,
+                            "see": "/api/health for what is wrong"}), 500
 
     @app.errorhandler(404)
     def not_found(_e):
@@ -121,10 +169,6 @@ def create_app(config_overrides=None):
         except Exception:  # never block a user's request because of a background check
             db.session.rollback()
             app.logger.exception("Scheduled checks failed")
-
-    @app.get("/api/health")
-    def health():
-        return jsonify({"status": "ok"})
 
     @app.cli.command("init-db")
     def init_db():
