@@ -214,6 +214,13 @@ def create_app(config_overrides=None):
         db.create_all()
         click.echo(seed_books())
 
+    @app.cli.command("seed-lab-equipment")
+    def seed_lab_equipment_command():
+        """Add the laboratory's 35 equipment items (skips any already there; no accounts)."""
+        from .lab_equipment import seed_lab_equipment
+        db.create_all()
+        click.echo(seed_lab_equipment())
+
     @app.cli.command("upgrade-db")
     def upgrade_db():
         """Add columns introduced after the first release to an existing database."""

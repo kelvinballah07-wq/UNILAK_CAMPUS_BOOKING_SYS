@@ -51,7 +51,8 @@ def seed_resources():
     from .services.hours import ensure_default_hours
     ensure_default_hours()
     from .books import seed_books
-    return (f"Added {created} sample resources. {seed_books()} "
+    from .lab_equipment import seed_lab_equipment
+    return (f"Added {created} sample resources. {seed_books()} {seed_lab_equipment()} "
             "Edit or retire them in Manage resources.")
 
 
@@ -69,8 +70,10 @@ def seed():
     from .services.hours import ensure_default_hours
     ensure_default_hours()
     from .books import seed_books
+    from .lab_equipment import seed_lab_equipment
     seed_books()
-    return (f"Seeded {created_users} users, {created_resources} resources and the library books. "
+    seed_lab_equipment()
+    return (f"Seeded {created_users} users, {created_resources} resources, the library books and the lab equipment. "
             f"Demo password for every account: {DEMO_PASSWORD}")
 
 
