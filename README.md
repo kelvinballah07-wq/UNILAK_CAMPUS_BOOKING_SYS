@@ -490,7 +490,8 @@ In PowerShell, in the `backend` folder, point the commands at TiDB for this wind
 $env:DATABASE_URL = "mysql+pymysql://USER:PASSWORD@HOST:4000/booking_system"
 python -m flask --app wsgi init-db          # tables and default opening hours
 python -m flask --app wsgi create-admin     # your administrator, with a password you choose
-python -m flask --app wsgi seed-resources   # optional: the sample resources
+python -m flask --app wsgi seed-resources   # optional: the sample resources (includes the books)
+python -m flask --app wsgi seed-books       # optional: only the library's 100 books
 Remove-Item Env:DATABASE_URL                # back to your local database
 ```
 
@@ -534,7 +535,8 @@ the scheduled checks. Free servers sleep when nobody visits, so an outside timer
 booking-system/
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py      app factory; commands: init-db, create-admin, seed, seed-resources,
+│   │   ├── books.py         the library's 100 books (seed-books)
+│   │   ├── __init__.py      app factory; commands: init-db, create-admin, seed, seed-resources, seed-books,
 │   │   │                    upgrade-db, run-checks; the cron address
 │   │   ├── security.py      production settings check and request limits
 │   │   ├── config.py        settings read from .env

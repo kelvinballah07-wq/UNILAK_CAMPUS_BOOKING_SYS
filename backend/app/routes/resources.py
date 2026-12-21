@@ -82,7 +82,7 @@ def list_resources():
         query = query.filter(Resource.status != "retired")
     search = (request.args.get("q") or "").strip()
     if search:
-        query = query.filter(Resource.name.ilike(f"%{search}%"))
+        query = query.filter(Resource.name.ilike(f"%{search}%") | Resource.description.ilike(f"%{search}%"))
     resources = query.order_by(Resource.area, Resource.name).all()
     return jsonify([r.to_dict(staff_view=current_user.is_staff) for r in resources])
 

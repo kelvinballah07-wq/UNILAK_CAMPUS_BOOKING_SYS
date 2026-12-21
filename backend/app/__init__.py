@@ -207,6 +207,13 @@ def create_app(config_overrides=None):
         db.create_all()
         click.echo(seed_resources())
 
+    @app.cli.command("seed-books")
+    def seed_books_command():
+        """Add the library's 100 books (skips any already there; no accounts)."""
+        from .books import seed_books
+        db.create_all()
+        click.echo(seed_books())
+
     @app.cli.command("upgrade-db")
     def upgrade_db():
         """Add columns introduced after the first release to an existing database."""

@@ -50,7 +50,9 @@ def seed_resources():
     db.session.commit()
     from .services.hours import ensure_default_hours
     ensure_default_hours()
-    return f"Added {created} sample resources. Edit or retire them in Manage resources."
+    from .books import seed_books
+    return (f"Added {created} sample resources. {seed_books()} "
+            "Edit or retire them in Manage resources.")
 
 
 def seed():
@@ -66,7 +68,9 @@ def seed():
     db.session.commit()
     from .services.hours import ensure_default_hours
     ensure_default_hours()
-    return (f"Seeded {created_users} users and {created_resources} resources. "
+    from .books import seed_books
+    seed_books()
+    return (f"Seeded {created_users} users, {created_resources} resources and the library books. "
             f"Demo password for every account: {DEMO_PASSWORD}")
 
 
