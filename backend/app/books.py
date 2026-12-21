@@ -1,7 +1,8 @@
 """The library's book collection: 100 course texts, added by `flask seed-books`.
 
-Each book is a library resource of type "book". Students book it like equipment: they
-collect it at the library desk (QR scan), keep it up to BOOK_LOAN_DAYS days and return it.
+Each book is a library resource of type "book". Students request it like equipment; the
+librarian approves the request, then the student collects it at the library desk (QR scan),
+keeps it up to BOOK_LOAN_DAYS days and returns it.
 The description holds the author, so searching "Sommerville" finds his book.
 """
 from . import rules
@@ -154,10 +155,10 @@ def seed_books():
         db.session.add(Resource(
             name=title[:120], area="library", resource_type="book",
             location=f"Library, {shelf} shelf",
-            description=f"By {author}. Lent for up to {BOOK_LOAN_DAYS} days; "
-                        "collect and return it at the library desk.",
+            description=f"By {author}. Lent for up to {BOOK_LOAN_DAYS} days after the librarian "
+                        "approves the request; collect and return it at the library desk.",
             is_equipment=True,          # collected and returned by QR scan, so loans are tracked
-            requires_approval=False,
+            requires_approval=True,     # the librarian approves each loan request
             max_hours=BOOK_LOAN_DAYS * 24,
             max_uses_before_service=BOOK_USES_BEFORE_CHECK,
             service_interval_days=BOOK_CHECK_INTERVAL_DAYS,
