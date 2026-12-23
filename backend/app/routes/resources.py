@@ -7,7 +7,7 @@ from ..extensions import db
 from ..models import AREAS, RESOURCE_TYPES, Booking, MaintenanceRecord, Resource
 from ..services import maintenance
 from ..services.booking import check_area
-from ..utils import ApiError, parse_dt
+from ..utils import ApiError, iso, parse_dt
 
 bp = Blueprint("resources", __name__, url_prefix="/api/resources")
 
@@ -82,7 +82,9 @@ def list_resources():
         query = query.filter(Resource.status != "retired")
     search = (request.args.get("q") or "").strip()
     if search:
-        query = query.filter(Resource.name.ilike(f"%{search}%") | Resource.description.ilike(f"%{search}%"))
+        # Bound parameters (no SQL injection); autoescape makes % and _ match literally.
+        query = query.filter(Resource.name.icontains(search, autoescape=True)
+                             | Resource.description.icontains(search, autoescape=True))
     resources = query.order_by(Resource.area, Resource.name).all()
     return jsonify([r.to_dict(staff_view=current_user.is_staff) for r in resources])
 
@@ -132,17 +134,27 @@ def resource_bookings(resource_id):
     events = []
     for booking in query.order_by(Booking.start_time).all():
         mine = booking.user_id == current_user.id
+        # An item returned early frees the rest of its slot: the calendar shows the booking
+        # only up to the moment it came back, so 9:00-10:00 returned at 9:30 frees 9:30-10:00.
+        shown_end = booking.end_time
+        log = booking.usage_log
+        returned_early = (booking.status == "completed" and log is not None
+                          and log.returned_at is not None and log.returned_at < booking.end_time)
+        if returned_early:
+            shown_end = max(log.returned_at, booking.start_time)
         if current_user.is_staff or mine:
-            events.append({**booking.to_dict(), "mine": mine})
+            event = {**booking.to_dict(), "mine": mine}
         else:
-            events.append({
+            event = {
                 "id": booking.id,
-                "start_time": booking.to_dict(include_user=False)["start_time"],
-                "end_time": booking.to_dict(include_user=False)["end_time"],
-                # "done": returned early, so the rest of the slot no longer blocks anyone
+                "start_time": iso(booking.start_time),
                 "status": {"pending": "pending", "completed": "done"}.get(booking.status, "booked"),
                 "mine": False,
-            })
+            }
+        event["booked_end_time"] = iso(booking.end_time)  # the time originally booked
+        event["end_time"] = iso(shown_end)
+        event["returned_early"] = returned_early
+        events.append(event)
     return jsonify(events)
 
 

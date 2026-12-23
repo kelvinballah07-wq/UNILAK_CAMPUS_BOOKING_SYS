@@ -916,3 +916,6 @@ label .duration { margin-top: 4px; }
 /* These labels hold a control beside its text, not above it */
 .conditions label.condition, .hours-table label.switch-label { flex-direction: row; align-items: center; text-align: left; margin: 0; }
 .conditions label.condition { justify-content: flex-start; }
+
+/* A booking whose item was returned: faded, it no longer holds the time */
+.fc .ev-done { opacity: 0.5; }

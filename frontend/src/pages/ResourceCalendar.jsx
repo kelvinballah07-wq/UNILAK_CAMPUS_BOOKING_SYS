@@ -40,7 +40,11 @@ export default function ResourceCalendar() {
   const loadEvents = useCallback((info, success, failure) => {
     api.get(`/resources/${id}/bookings`, { params: { start: info.startStr, end: info.endStr } })
       .then(({ data }) => success(data.map((b) => {
-        if (b.status === 'done') return null // returned early: the time is free again
+        // A returned item: shown faded, only up to the time it came back, and never blocks
+        if (b.status === 'done' || b.status === 'completed') {
+          return { id: String(b.id), title: b.mine ? 'You returned it' : isStaff && b.user ? `${b.user.full_name} (returned)` : 'Returned',
+            start: b.start_time, end: b.end_time, ...COLORS.other, classNames: ['ev-done'], extendedProps: b }
+        }
         const pending = b.status === 'pending'
         const style = b.mine ? (pending ? COLORS.minePending : COLORS.mine)
           : pending ? COLORS.otherPending : COLORS.other
@@ -140,7 +144,8 @@ export default function ResourceCalendar() {
           firstDay={1}
           selectable={bookable}
           selectMirror
-          selectOverlap={false}
+          // Only returned bookings can be selected over; everything else holds its time
+          selectOverlap={(event) => ['done', 'completed'].includes(event.extendedProps?.status)}
           selectAllow={(info) => (info.allDay
             ? info.end > new Date() // a day in month view; the form sets the time and length
             : info.start >= new Date() && (info.end - info.start) <= resource.max_hours * 3600000

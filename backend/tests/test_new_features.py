@@ -223,3 +223,37 @@ def test_waiting_list_counts_as_demand_and_expires(client):
     assert data["totals"]["waitlist_requests"] == 1
     assert next(u for u in data["utilization"] if u["name"] == "Kit")["waitlist_requests"] == 1
     assert run_checks(utcnow() + timedelta(hours=3, minutes=1))["waitlist_expired"] == 1
+
+
+def test_early_return_frees_the_rest_of_the_slot_on_the_calendar(app, client):
+    """Booked 9:00-10:00, returned at 9:30: the calendar shows it until 9:30 and 9:30-10:00 can be booked."""
+    from datetime import timedelta
+    from app.extensions import db
+    from app.models import Booking, Resource, UsageLog, User
+    from app.utils import utcnow
+    with app.app_context():
+        now = utcnow().replace(microsecond=0)
+        a = User(full_name="Ann", email="ann@unilak.ac.rw", role="student", email_verified=True, reg_number="A1")
+        b = User(full_name="Ben", email="ben@unilak.ac.rw", role="student", email_verified=True, reg_number="B1")
+        for u in (a, b):
+            u.set_password("Password123")
+        r = Resource(name="Scope", area="laboratory", resource_type="equipment", is_equipment=True)
+        db.session.add_all([a, b, r]); db.session.flush()
+        start, end = now + timedelta(hours=2), now + timedelta(hours=3)
+        booking = Booking(user_id=a.id, resource_id=r.id, start_time=start, end_time=end, status="completed")
+        db.session.add(booking); db.session.flush()
+        db.session.add(UsageLog(booking_id=booking.id, checked_out_at=start, checked_out_by=a.id,
+                                returned_at=start + timedelta(minutes=30), returned_to=a.id))
+        db.session.commit()
+        rid, start_iso = r.id, start
+    tok = client.post("/api/auth/login", json={"email": "ben@unilak.ac.rw", "password": "Password123"}).get_json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    [ev] = client.get(f"/api/resources/{rid}/bookings", headers=h).get_json()
+    assert ev["returned_early"] is True and ev["status"] == "done"
+    assert ev["end_time"] < ev["booked_end_time"]
+    # The freed half hour can be booked by someone else
+    res = client.post("/api/bookings", headers=h, json={
+        "resource_id": rid,
+        "start_time": (start_iso + timedelta(minutes=30)).isoformat() + "Z",
+        "end_time": (start_iso + timedelta(minutes=60)).isoformat() + "Z"})
+    assert res.status_code in (200, 201), res.get_json()
