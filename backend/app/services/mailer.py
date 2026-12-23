@@ -4,6 +4,7 @@ With MAIL_SERVER set, emails go out through SMTP (for example Gmail with an app
 password). Without it, each email is printed in the Flask terminal, so the
 system can be tried on a laptop with no mail account.
 """
+import html as html_lib
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -14,7 +15,14 @@ from flask import current_app
 outbox = []
 
 
+def _esc(text):
+    """Text typed by users (names, announcements, resource names) shown as text, never as HTML."""
+    return html_lib.escape(str(text or ""), quote=True).replace("\n", "<br>")
+
+
 def _layout(title, intro, button_text, link, footer):
+    title, intro, button_text, footer = _esc(title), _esc(intro), _esc(button_text), _esc(footer)
+    link = html_lib.escape(str(link or ""), quote=True)
     return f"""\
 <!doctype html>
 <html><body style="margin:0;background:#f5f7fa;font-family:Segoe UI,Arial,sans-serif;color:#1a1d23">
@@ -43,7 +51,7 @@ def _layout(title, intro, button_text, link, footer):
 def send_email(to, subject, text, html=None):
     cfg = current_app.config
     if cfg.get("TESTING"):
-        outbox.append({"to": to, "subject": subject, "text": text})
+        outbox.append({"to": to, "subject": subject, "text": text, "html": html})
         return
 
     if cfg.get("BREVO_API_KEY"):

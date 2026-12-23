@@ -80,3 +80,18 @@ def test_validation_and_ending(app, client):
     assert client.get("/api/announcements", headers=sh).get_json() == []
     with app.app_context():
         assert Announcement.query.count() == 1     # ended, not deleted
+
+
+def test_announcement_email_shows_html_as_text(app, client):
+    """A message containing HTML must not become a live link or script in the email."""
+    from app.services import mailer
+    _setup(app)
+    mailer.outbox.clear()
+    h = {"Authorization": f"Bearer {_token(client, 'lib@unilak.ac.rw')}"}
+    attack = '<a href="https://evil.example">Click to verify</a><script>x()</script>'
+    client.post("/api/announcements", headers=h,
+                json={"title": "Notice <b>now</b>", "message": attack, "send_email": True})
+    assert mailer.outbox, "emails should be collected in tests"
+    html = mailer.outbox[-1]["html"]
+    assert "<script>" not in html and '<a href="https://evil.example">' not in html
+    assert "&lt;script&gt;" in html
