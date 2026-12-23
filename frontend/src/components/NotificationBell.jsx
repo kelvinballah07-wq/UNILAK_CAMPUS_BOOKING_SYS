@@ -60,7 +60,7 @@ export default function NotificationBell({ unread, onRead }) {
                   <FeedbackMessage sender={n.sender} text={n.feedback} compact />
                   <span className="muted small">{fmtDateTime(n.created_at)}</span>
                   {user.role === 'student' && SCORE_KINDS.includes(n.kind) && <Link className="small" to="/my-bookings#score">See score history</Link>}
-                  {n.link && !SCORE_KINDS.includes(n.kind) && <Link className="small" to={n.link}>{n.kind === 'waitlist' ? 'Book it now' : 'Open'}</Link>}
+                  {n.link && !SCORE_KINDS.includes(n.kind) && <Link className="small" to={n.link}>{n.kind === 'waitlist' ? 'Book it now' : n.kind === 'announcement' ? 'All announcements' : 'Open'}</Link>}
                 </li>
               ))}
             </ul>

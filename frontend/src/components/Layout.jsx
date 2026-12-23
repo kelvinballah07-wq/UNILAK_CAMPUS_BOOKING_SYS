@@ -85,13 +85,14 @@ export default function Layout() {
     return () => window.removeEventListener('resize', place)
   }, [location.pathname])
   const links = [{ to: '/resources', label: 'Resources' }]
-  if (!isStaff) links.push({ to: '/my-bookings', label: 'My bookings' })
+  if (!isStaff) links.push({ to: '/my-bookings', label: 'My bookings' }, { to: '/announcements', label: 'Announcements' })
   if (isStaff) {
     links.push(
       { to: '/approvals', label: 'Approvals' },
       { to: '/desk', label: 'Service desk' },
       { to: '/manage', label: 'Manage resources' },
       { to: '/analytics', label: 'Analytics' },
+      { to: '/announcements', label: 'Announcements' },
       { to: '/users', label: 'Users' },
     )
   }

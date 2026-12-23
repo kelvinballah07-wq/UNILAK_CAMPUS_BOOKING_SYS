@@ -4,6 +4,7 @@ import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
 import { Alert, Empty, PageHeader, StatusBadge, Skeleton } from '../components/ui'
 import { AREA_LABELS, TYPE_LABELS, fmtDuration } from '../format'
+import { AnnouncementCard } from './Announcements'
 
 export default function Resources() {
   const { isStaff } = useAuth()
@@ -13,6 +14,12 @@ export default function Resources() {
   const [q, setQ] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [news, setNews] = useState([])
+
+  // The two newest announcements, shown above the list
+  useEffect(() => {
+    api.get('/announcements', { params: { limit: 2 } }).then(({ data }) => setNews(data)).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const params = {}
@@ -31,6 +38,12 @@ export default function Resources() {
   return (
     <>
       <PageHeader title="Resources" subtitle={isStaff ? 'Choose a resource to see its bookings.' : 'Choose a resource to see its calendar and book a free slot.'} />
+      {news.length > 0 && (
+        <section className="announcement-strip" aria-label="Announcements">
+          {news.map((item) => <AnnouncementCard key={item.id} item={item} compact />)}
+          <Link to="/announcements" className="small">All announcements</Link>
+        </section>
+      )}
       <div className="filters">
         <div className="segmented" role="group" aria-label="Area">
           {[['', 'All'], ['library', 'Library'], ['laboratory', 'Laboratory']].map(([value, label]) => (
@@ -43,7 +56,7 @@ export default function Resources() {
           <option value="">All types</option>
           {Object.entries(TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <input type="search" placeholder="Search by name" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="Search by name or author" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <Alert>{error}</Alert>
       {loading ? <Skeleton rows={6} card /> : resources.length === 0 ? (
