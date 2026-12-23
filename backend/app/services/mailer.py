@@ -134,6 +134,34 @@ def send_password_reset_email(user, link):
     send_email(user.email, "Reset your Campus Booking password", text, html)
 
 
+def send_announcement_emails(app, recipients, title, text, sender_name):
+    """Email an announcement to [(email, full_name), ...] in the background.
+
+    Runs in its own thread so posting returns at once; each email is sent separately, so
+    students never see each other's addresses. Failures are logged and skipped.
+    """
+    import threading
+
+    def run():
+        with app.app_context():
+            link = app.config["FRONTEND_URL"].rstrip("/") + "/announcements"
+            for email, name in recipients:
+                try:
+                    body = (f"Hello {name},\n\n{text}\n\n{sender_name}\n\n"
+                            f"See all announcements: {link}\n\nCampus Booking, UNILAK")
+                    html = _layout(title, f"{text}\n\n{sender_name}", "See all announcements", link,
+                                   "You get these emails because you have a Campus Booking account. "
+                                   "You can turn them off in Settings > Preferences.")
+                    send_email(email, f"Announcement: {title}", body, html)
+                except Exception:  # noqa: BLE001 - one bad address must not stop the rest
+                    app.logger.exception("Announcement email to %s failed", email)
+
+    if app.config.get("TESTING"):
+        run()
+    else:
+        threading.Thread(target=run, daemon=True).start()
+
+
 def send_plain_notice(user, subject, text, path="/my-bookings", button="Open Campus Booking"):
     """A short notice (reminder, waiting-list news) with a button to a page in the app."""
     link = current_app.config["FRONTEND_URL"].rstrip("/") + path

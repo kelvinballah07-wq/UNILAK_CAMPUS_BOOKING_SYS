@@ -40,6 +40,11 @@ OPEN_HOURS_PER_DAY = 12   # used to compute utilization of a resource
 CHECKS_MIN_INTERVAL_SECONDS = 60  # how often requests may trigger the checks
 
 # Longest feedback message staff can send with an approval or rejection
+# Announcements from library or laboratory staff to students
+ANNOUNCEMENT_TITLE_MAX = 120
+ANNOUNCEMENT_MAX_CHARS = 1000
+ANNOUNCEMENT_SHOWN_DAYS = 30   # without an end date, an announcement stays listed this long
+
 FEEDBACK_MAX_CHARS = 500
 
 # --- Opening hours (used until staff change them in Manage resources > Opening hours) ---

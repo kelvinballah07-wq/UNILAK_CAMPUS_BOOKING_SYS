@@ -64,8 +64,8 @@ def create_app(config_overrides=None):
     def expired_token(_header, _payload):
         return jsonify({"error": "Your session has expired. Please log in again."}), 401
 
-    from .routes import admin, analytics, auth, bookings, photos, resources, schedule
-    for module in (auth, resources, bookings, admin, analytics, photos, schedule):
+    from .routes import admin, analytics, announcements, auth, bookings, photos, resources, schedule
+    for module in (auth, resources, bookings, admin, analytics, photos, schedule, announcements):
         app.register_blueprint(module.bp)
 
     app.register_error_handler(ApiError, error_response)

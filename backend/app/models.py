@@ -19,6 +19,7 @@ BOOKING_STATUSES = (
 FLAG_REASONS = ("usage_count", "time_interval", "manual", "damage")
 RETURN_CONDITIONS = ("ok", "damaged", "missing_parts")
 WAITLIST_STATUSES = ("waiting", "notified", "booked", "cancelled", "expired")
+ANNOUNCEMENT_AUDIENCES = ("all", "library", "laboratory")
 
 
 def new_qr_token():
@@ -401,3 +402,47 @@ class WaitlistEntry(db.Model):
             "created_at": iso(self.created_at),
             "notified_at": iso(self.notified_at),
         }
+
+
+class Announcement(db.Model):
+    """A general message from library or laboratory staff to students.
+
+    Every student receives it in the notification bar (and by email if the sender chose so);
+    it is also listed on the Announcements page until it ends.
+    """
+    __tablename__ = "announcements"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(rules.ANNOUNCEMENT_TITLE_MAX), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    # Which desk it is from: library, laboratory, or all (an administrator, for both)
+    audience = db.Column(db.Enum(*ANNOUNCEMENT_AUDIENCES, name="announcement_audience"),
+                         nullable=False, default="all")
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    emailed = db.Column(db.Boolean, nullable=False, default=False)
+    recipients = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+    ends_at = db.Column(db.DateTime, nullable=False)  # no longer listed after this
+
+    sender = db.relationship("User")
+
+    def to_dict(self, staff_view=False):
+        data = {
+            "id": self.id,
+            "title": self.title,
+            "message": self.message,
+            "audience": self.audience,
+            "created_at": iso(self.created_at),
+            "ends_at": iso(self.ends_at),
+            "sender": None,
+        }
+        if self.sender:
+            data["sender"] = {
+                "id": self.sender.id,
+                "full_name": self.sender.full_name,
+                "photo_url": f"/api/photos/{self.sender.photo_key}" if self.sender.photo_key else None,
+            }
+        if staff_view:
+            data.update({"emailed": self.emailed, "recipients": self.recipients,
+                         "sender_id": self.sender_id})
+        return data
