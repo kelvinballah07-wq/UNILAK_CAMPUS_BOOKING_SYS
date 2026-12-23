@@ -50,8 +50,39 @@ function UserMenu({ user, unread, onLogout }) {
   )
 }
 
+/**
+ * On phones, tables stack into cards and lose their header row. This copies each column's
+ * heading onto its cells (data-label), so every value is shown with its name.
+ */
+function useTableLabels() {
+  useEffect(() => {
+    const label = () => {
+      document.querySelectorAll('.table-wrap table').forEach((table) => {
+        const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim())
+        if (!heads.length) return
+        table.querySelectorAll('tbody tr').forEach((tr) => {
+          [...tr.children].forEach((td, i) => {
+            const text = heads[i] || ''
+            if (td.getAttribute('data-label') !== text) td.setAttribute('data-label', text)
+          })
+        })
+      })
+    }
+    label()
+    let queued = false
+    const observer = new MutationObserver(() => {
+      if (queued) return
+      queued = true
+      requestAnimationFrame(() => { queued = false; label() })
+    })
+    observer.observe(document.getElementById('main') || document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
+}
+
 export default function Layout() {
   const { user, logout, isStaff } = useAuth()
+  useTableLabels()
   const [unread, setUnread] = useState(0)
   const [navOpen, setNavOpen] = useState(false)
   const location = useLocation()
@@ -67,6 +98,15 @@ export default function Layout() {
   }, [location.pathname])
 
   useEffect(() => setNavOpen(false), [location.pathname])
+
+  // Phone menu: Escape closes it, and the page behind does not scroll while it is open
+  useEffect(() => {
+    if (!navOpen) return undefined
+    const esc = (e) => e.key === 'Escape' && setNavOpen(false)
+    document.addEventListener('keydown', esc)
+    document.body.classList.add('nav-locked')
+    return () => { document.removeEventListener('keydown', esc); document.body.classList.remove('nav-locked') }
+  }, [navOpen])
 
   const [confirmLogout, setConfirmLogout] = useState(false)
   const navRef = useRef(null)
@@ -111,14 +151,15 @@ export default function Layout() {
           </span>
         </Link>
         <button className="menu-btn" onClick={() => setNavOpen(!navOpen)}
-          aria-expanded={navOpen} aria-label="Pages">
+          aria-expanded={navOpen} aria-controls="main-nav" aria-label={navOpen ? 'Close menu' : 'Open menu'}>
           <span /><span /><span />
         </button>
-        <nav className={navOpen ? 'open' : ''} aria-label="Pages" ref={navRef}>
+        <nav id="main-nav" className={navOpen ? 'open' : ''} aria-label="Pages" ref={navRef}>
           {links.map((l) => <NavLink key={l.to} to={l.to}>{l.label}</NavLink>)}
           <span className="nav-indicator" aria-hidden="true"
             style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width, opacity: indicator.visible ? 1 : 0 }} />
         </nav>
+        {navOpen && <button type="button" className="nav-backdrop" aria-label="Close menu" tabIndex={-1} onClick={() => setNavOpen(false)} />}
         <div className="topbar-right">
           <NotificationBell unread={unread} onRead={() => setUnread(0)} />
           <UserMenu user={user} unread={unread} onLogout={() => setConfirmLogout(true)} />
