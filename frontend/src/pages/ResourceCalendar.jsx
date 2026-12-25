@@ -122,12 +122,8 @@ export default function ResourceCalendar() {
         <span><i style={{ background: COLORS.other.backgroundColor }} />{isStaff ? 'Booked' : 'Taken'}</span>
         {isStaff && <span><i style={{ background: COLORS.otherPending.backgroundColor, borderColor: COLORS.otherPending.borderColor }} />Waiting for approval</span>}
         {bookable && <span className="muted">Click a free time on the calendar, or use the button.</span>}
-        {bookable && (
-          <button className="btn btn-primary btn-small legend-action" onClick={() => setDraft(draftFrom(resource))}>
-            Book {resource.is_equipment ? 'this item' : 'a time'}
-          </button>
-        )}
       </div>
+
       <div className="calendar-wrap">
         <FullCalendar
           ref={calendarRef}
@@ -160,6 +156,14 @@ export default function ResourceCalendar() {
             if (b.mine || isStaff) setSelected(b)
           }}
         />
+      </div>
+
+      <div>
+      {bookable && (
+          <button className="btn btn-primary btn-small legend-action" onClick={() => setDraft(draftFrom(resource))}>
+            Book {resource.is_equipment ? 'this item' : 'a time'}
+          </button>
+        )}
       </div>
 
       {draft && (
