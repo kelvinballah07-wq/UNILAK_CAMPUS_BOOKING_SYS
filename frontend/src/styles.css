@@ -1204,3 +1204,6 @@ body.nav-locked { overflow: hidden; }
   .topbar:not(.compact) nav a { padding-left: 10px; padding-right: 10px; font-size: 0.95rem; }
   .topbar:not(.compact) .brand-sub { display: none; }
 }
+
+.book-by-button { margin-top: 18px; }
+.book-by-button:empty { display: none; }  /* no gap when the button is hidden */
