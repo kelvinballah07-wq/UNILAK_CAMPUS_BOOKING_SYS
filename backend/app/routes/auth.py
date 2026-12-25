@@ -54,31 +54,46 @@ def _session(user, remember=False):
 
 @bp.post("/register")
 def register():
-    limit("email", rules.EMAIL_REQUESTS_PER_IP, 60 * 60)
+    """Students no longer create their own accounts (one account per student, so penalties stick)."""
+    raise ApiError("Accounts are created by the university. Use the link in your invitation email, "
+                   "or ask the library desk.", 403, "registration_closed")
+
+
+def send_invitation(user):
+    """Email a "set your password" link; return False if the mail server failed."""
+    try:
+        mailer.send_invitation_email(user, _link("/activate", tokens.make_invite_token(user)))
+        user.invited_at = utcnow()
+        return True
+    except Exception:
+        current_app.logger.exception("Could not send the invitation email")
+        return False
+
+
+@bp.get("/invite")
+def invite_info():
+    """Who the invitation is for, so the page can greet the student before they set a password."""
+    user = tokens.read_invite_token(request.args.get("token"))
+    return jsonify({"full_name": user.full_name, "email": user.email, "reg_number": user.reg_number})
+
+
+@bp.post("/accept-invite")
+def accept_invite():
+    limit("login", rules.LOGIN_ATTEMPTS_PER_IP, rules.LOGIN_LOCK_MINUTES * 60)
     data = request.get_json(silent=True) or {}
-    name = (data.get("full_name") or "").strip()
-    email = (data.get("email") or "").strip().lower()
+    user = tokens.read_invite_token(data.get("token"))
     password = data.get("password") or ""
-    if not name:
-        raise ApiError("Full name is required.")
-    if not EMAIL_RE.match(email):
-        raise ApiError("Enter a valid email address.")
     _check_password_strength(password)
-    if User.query.filter_by(email=email).first():
-        raise ApiError("An account with this email already exists.", 409)
-
-    user = User(full_name=name[:120], email=email, role="student", email_verified=False,
-                reg_number=(data.get("reg_number") or "").strip()[:30] or None)
     user.set_password(password)
-    db.session.add(user)
+    now = utcnow()
+    user.activated = True
+    # The link came to the student's inbox, so it also proves the email address
+    user.email_verified = True
+    user.email_verified_at = user.email_verified_at or now
+    user.failed_logins = 0
+    user.locked_until = None
     db.session.commit()
-
-    sent = _send_verification(user)
-    message = (f"We sent a verification link to {email}. Open it to activate your account."
-               if sent else
-               "Your account was created, but the verification email could not be sent. "
-               "Use “Resend email” to try again.")
-    return jsonify({"message": message, "email": email, "email_sent": sent}), 201
+    return jsonify({**_session(user), "message": f"Welcome, {user.full_name}. Your account is ready."})
 
 
 @bp.post("/verify-email")
@@ -97,7 +112,10 @@ def resend_verification():
     limit("email", rules.EMAIL_REQUESTS_PER_IP, 60 * 60)
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
-    if user and not user.email_verified:
+    if user and not user.activated:
+        send_invitation(user)
+        db.session.commit()
+    elif user and not user.email_verified:
         _send_verification(user)
     return jsonify({"message": GENERIC_RESEND})
 
@@ -114,6 +132,9 @@ def login():
         raise ApiError(f"This account is locked after too many wrong passwords. Try again in "
                        f"{minutes} minute{'s' if minutes != 1 else ''}, or reset your password.",
                        429, "account_locked")
+    if user is not None and not user.activated:
+        raise ApiError("Your account is not set up yet. Open the invitation email we sent you and "
+                       "choose a password, or send the invitation again.", 403, "not_activated")
     if user is None or not user.check_password(data.get("password") or ""):
         if user is not None:
             user.failed_logins = (user.failed_logins or 0) + 1
@@ -137,7 +158,11 @@ def forgot_password():
     limit("email", rules.EMAIL_REQUESTS_PER_IP, 60 * 60)
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
-    if user:
+    if user and not user.activated:
+        # Not set up yet: a fresh invitation does the same job as a reset link
+        send_invitation(user)
+        db.session.commit()
+    elif user:
         try:
             mailer.send_password_reset_email(
                 user, _link("/reset-password", tokens.make_reset_token(user)))

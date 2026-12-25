@@ -176,7 +176,10 @@ Users page. Staff without a department handle both areas until one is set.
 
 ### Accounts and security
 
-- **Sign up with email verification.** New students confirm their email address before they can sign in.
+- **Accounts created by the administrator.** Students cannot sign themselves up, so each student has exactly one
+  account and penalties cannot be escaped with a second one. The admin adds students one at a time or uploads a
+  CSV class list (Full name, Registration number, Email) on the Users page; each student gets an invitation email
+  with a link to set their password (valid 72 hours, usable once). Registration numbers and emails are unique.
   Links last 24 hours, and a new one can be requested.
 - **Forgot and reset password** by email. Reset links last 60 minutes and work only once.
 - Passwords are stored as salted hashes. Password strength is shown while typing. Sign-in uses JWT
@@ -492,6 +495,7 @@ python -m flask --app wsgi init-db          # tables and default opening hours
 python -m flask --app wsgi create-admin     # your administrator, with a password you choose
 python -m flask --app wsgi seed-resources   # optional: the sample resources (includes the books)
 python -m flask --app wsgi seed-books       # optional: only the library's 100 books
+python -m flask --app wsgi seed-lab-equipment   # optional: only the laboratory's 35 items
 Remove-Item Env:DATABASE_URL                # back to your local database
 ```
 
@@ -519,9 +523,11 @@ the scheduled checks. Free servers sleep when nobody visits, so an outside timer
 
 ### Security on the live site
 
+- **SQL injection:** every query goes through SQLAlchemy with bound parameters; no user input is
+  ever pasted into SQL text.
 - **Sign-in protection:** after 5 wrong passwords in a row an account is locked for 15 minutes; a
   password reset unlocks it. One address may try at most 20 sign-ins in 15 minutes, and request at
-  most 5 sign-up, verification or reset emails an hour.
+  most 5 invitation, verification or reset emails an hour.
 - **HTTPS** is provided by Render and Vercel, which the camera scanning also needs. The API sends
   security headers, including HSTS in production.
 - **Secrets** live only in the hosts' environment settings, never in GitHub. `.env` files are
@@ -536,7 +542,8 @@ booking-system/
 ├── backend/
 │   ├── app/
 │   │   ├── books.py         the library's 100 books (seed-books)
-│   │   ├── __init__.py      app factory; commands: init-db, create-admin, seed, seed-resources, seed-books,
+│   │   ├── lab_equipment.py the laboratory's 35 items (seed-lab-equipment)
+│   │   ├── __init__.py      app factory; commands: init-db, create-admin, seed, seed-resources, seed-books, seed-lab-equipment,
 │   │   │                    upgrade-db, run-checks; the cron address
 │   │   ├── security.py      production settings check and request limits
 │   │   ├── config.py        settings read from .env
@@ -575,7 +582,12 @@ All endpoints start with `/api` and return JSON. Signed-in requests send `Author
 
 | Method | Path | Who | Purpose |
 | --- | --- | --- | --- |
-| POST | /auth/register | anyone | Create a student account and send the verification email |
+| POST | /auth/register | anyone | Closed: returns 403, accounts are created by the administrator |
+| GET | /auth/invite | anyone with the link | Name, email and registration number behind an invitation link |
+| POST | /auth/accept-invite | anyone with the link | Set the first password and sign in |
+| POST | /admin/students | admin | Add one student and email the invitation |
+| POST | /admin/students/import | admin | Add students from a CSV class list |
+| POST | /admin/users/{id}/invite | admin | Send the invitation again |
 | POST | /auth/verify-email, /auth/resend-verification | anyone | Confirm the email (signs in), send a new link |
 | POST | /auth/login | anyone | Sign in (returns a token); refused until the email is confirmed |
 | POST | /auth/forgot-password, /auth/reset-password | anyone | Email a reset link, set a new password |

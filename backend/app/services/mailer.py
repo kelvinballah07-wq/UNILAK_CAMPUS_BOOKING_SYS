@@ -128,6 +128,23 @@ def send_verification_email(user, link):
     send_email(user.email, "Confirm your Campus Booking account", text, html)
 
 
+def send_invitation_email(user, link):
+    from .. import rules
+    hours = rules.INVITE_LINK_HOURS
+    reg = f" (registration number {user.reg_number})" if user.reg_number else ""
+    text = (f"Hello {user.full_name},\n\nThe university has created your Campus Booking account{reg}. "
+            f"Set your password to start booking library and laboratory resources:\n\n{link}\n\n"
+            f"The link works for {hours} hours and only once. If it expires, use "
+            f"\u201cForgot password?\u201d on the sign-in page to get a new one.")
+    html = _layout("Your Campus Booking account is ready",
+                   f"Hello {user.full_name}, the university has created your Campus Booking account{reg}. "
+                   f"Set your password to start booking library and laboratory resources.",
+                   "Set my password", link,
+                   f"The link works for {hours} hours and only once. If it expires, use "
+                   f"\u201cForgot password?\u201d on the sign-in page to get a new one.")
+    send_email(user.email, "Your Campus Booking account is ready", text, html)
+
+
 def send_password_reset_email(user, link):
     minutes = current_app.config["RESET_TOKEN_MINUTES"]
     text = (f"Hello {user.full_name},\n\nWe received a request to reset your Campus Booking "

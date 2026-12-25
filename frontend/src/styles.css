@@ -999,3 +999,11 @@ label .duration { margin-top: 4px; }
   .stats .stat-note { font-size: 0.78rem; }
   .page-header .btn, .page-header .segmented { flex: none; }
 }
+
+/* Invitations and class-list import */
+.invite-details { display: grid; gap: 8px; margin: 4px 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface-2, var(--bg)); }
+.invite-details div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.invite-details dt { color: var(--muted); font-size: 0.85rem; }
+.invite-details dd { margin: 0; font-weight: 600; }
+.import-skipped { max-height: 220px; overflow-y: auto; margin: 0; padding-left: 18px; font-size: 0.9rem; }
+.import-skipped li { margin: 4px 0; }

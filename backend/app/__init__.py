@@ -286,6 +286,9 @@ def create_app(config_overrides=None):
                 ("notifications", "link", "VARCHAR(255) NULL"),
                 ("users", "failed_logins", "INTEGER NOT NULL DEFAULT 0"),
                 ("users", "locked_until", "DATETIME NULL"),
+                # Accounts made by an administrator; existing accounts count as already set up
+                ("users", "activated", "BOOLEAN NOT NULL DEFAULT 1"),
+                ("users", "invited_at", "DATETIME NULL"),
             ]
             for table, column, kind in new_columns:
                 if column not in {c["name"] for c in inspect(db.engine).get_columns(table)}:

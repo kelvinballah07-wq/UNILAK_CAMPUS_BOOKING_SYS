@@ -4,6 +4,121 @@ import { useAuth } from '../auth'
 import { Alert, Avatar, Modal, PageHeader, ScoreBadge } from '../components/ui'
 import { AREA_LABELS, fmtDateTime } from '../format'
 
+const TEMPLATE = 'Full name,Registration number,Email\nAmina Uwase,UNILAK/2024/0101,amina.uwase@unilak.ac.rw\n'
+
+/** Admin: add one student, or a whole class list from a CSV file. Each gets an invitation email. */
+function AddStudents({ onClose, onDone }) {
+  const [tab, setTab] = useState('one')
+  const [form, setForm] = useState({ full_name: '', reg_number: '', email: '' })
+  const [file, setFile] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [report, setReport] = useState(null)
+
+  const addOne = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const { data } = await api.post('/admin/students', form)
+      onDone(data.invite_sent
+        ? `${data.user.full_name} was added and an invitation was emailed to ${data.user.email}.`
+        : `${data.user.full_name} was added, but the invitation email could not be sent. Use "Resend invite".`)
+      onClose()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const upload = async (e) => {
+    e.preventDefault()
+    if (!file) return setError('Choose the class list file first.')
+    setBusy(true)
+    setError('')
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const { data } = await api.post('/admin/students/import', body)
+      setReport(data)
+      if (data.created) onDone(`${data.created} student${data.created === 1 ? '' : 's'} added. Invitations are being emailed.`, true)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const template = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' }))
+
+  return (
+    <Modal title="Add students" onClose={onClose} wide>
+      <div className="segmented" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'one'} className={tab === 'one' ? 'active' : ''}
+          onClick={() => { setTab('one'); setError('') }}>One student</button>
+        <button type="button" role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'active' : ''}
+          onClick={() => { setTab('list'); setError('') }}>Class list (CSV)</button>
+      </div>
+      <p className="muted small">
+        Each student receives an email with a link to set their password. Registration numbers and emails
+        must be unique, so a student can never have two accounts.
+      </p>
+      <Alert onClose={() => setError('')}>{error}</Alert>
+      {tab === 'one' ? (
+        <form onSubmit={addOne} className="stack">
+          <label>Full name
+            <input required autoFocus value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+          </label>
+          <label>Registration number
+            <input required value={form.reg_number} placeholder="e.g. UNILAK/2024/0101"
+              onChange={(e) => setForm({ ...form, reg_number: e.target.value })} />
+          </label>
+          <label>University email
+            <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </label>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add and send invitation'}</button>
+          </div>
+        </form>
+      ) : report ? (
+        <div className="stack">
+          <p><strong>{report.created}</strong> student{report.created === 1 ? '' : 's'} added
+            {report.created > 0 && ', and their invitations are being emailed'}.</p>
+          {report.skipped.length > 0 && (
+            <>
+              <p>{report.skipped.length} row{report.skipped.length === 1 ? ' was' : 's were'} not added:</p>
+              <ul className="import-skipped">
+                {report.skipped.map((s) => <li key={s.line}><span className="muted">Line {s.line}:</span> {s.reason}</li>)}
+              </ul>
+            </>
+          )}
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => { setReport(null); setFile(null) }}>Upload another file</button>
+            <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={upload} className="stack">
+          <p className="small">
+            The first row must name the columns <strong>Full name</strong>, <strong>Registration number</strong> and
+            <strong> Email</strong>. In Excel or Google Sheets, use File, then Download or Save as, then CSV.{' '}
+            <a href={template} download="class-list-template.csv">Download a template</a>.
+          </p>
+          <label>Class list
+            <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0] || null); setError('') }} />
+          </label>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+            <button className="btn btn-primary" disabled={busy || !file}>{busy ? 'Adding…' : 'Add students'}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  )
+}
+
 export default function Users() {
   const { user: me } = useAuth()
   const isAdmin = me.role === 'admin'
@@ -13,6 +128,8 @@ export default function Users() {
   const [history, setHistory] = useState(null)
   const [removing, setRemoving] = useState(null) // user whose photo is about to be removed
   const [editing, setEditing] = useState(null) // { user, value, error } for the registration number
+  const [adding, setAdding] = useState(false)
+  const [notice, setNotice] = useState('')
 
   const load = () => api.get('/users').then(({ data }) => setUsers(data)).catch((err) => setError(errorMessage(err)))
   useEffect(() => { load() }, [])
@@ -42,6 +159,14 @@ export default function Users() {
     } catch (err) { setEditing({ ...editing, error: errorMessage(err) }) }
   }
 
+  const resendInvite = async (u) => {
+    try {
+      const { data } = await api.post(`/admin/users/${u.id}/invite`)
+      setNotice(data.message)
+      load()
+    } catch (err) { setError(errorMessage(err)) }
+  }
+
   const removePhoto = async () => {
     try { await api.delete(`/users/${removing.id}/photo`); setRemoving(null); load() } catch (err) { setError(errorMessage(err)) }
   }
@@ -51,11 +176,13 @@ export default function Users() {
   return (
     <>
       <PageHeader title="Users" subtitle={isAdmin ? 'Change roles, assign staff to the library or laboratory, correct student IDs and lift suspensions.' : 'Student reliability scores and suspensions.'}>
+        {isAdmin && <button className="btn btn-primary" onClick={() => setAdding(true)}>Add students</button>}
         <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Role">
           <option value="">All roles</option><option value="student">Students</option>
           <option value="staff">Staff</option><option value="admin">Admins</option>
         </select>
       </PageHeader>
+      <Alert kind="success" onClose={() => setNotice('')}>{notice}</Alert>
       <Alert onClose={() => setError('')}>{error}</Alert>
       <div className="table-wrap"><table>
         <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Score</th><th>Suspended until</th><th /></tr></thead>
@@ -65,7 +192,15 @@ export default function Users() {
               <td>
                 <div className="person">
                   <Avatar user={u} size={36} />
-                  <div><strong>{u.full_name}</strong><div className="muted small">{u.reg_number}</div></div>
+                  <div>
+                    <strong>{u.full_name}</strong>
+                    <div className="muted small">{u.reg_number}</div>
+                    {!u.activated && (
+                      <span className="badge badge-pending" title={u.invited_at ? `Invited ${fmtDateTime(u.invited_at)}` : 'Not invited yet'}>
+                        Invited, not set up yet
+                      </span>
+                    )}
+                  </div>
                 </div>
               </td>
               <td>{u.email}</td>
@@ -87,6 +222,7 @@ export default function Users() {
                 {isAdmin && u.role === 'student' && (
                   <button className="btn btn-small btn-ghost" onClick={() => setEditing({ user: u, value: u.reg_number || '', error: '' })}>Edit ID</button>
                 )}
+                {isAdmin && !u.activated && <button className="btn btn-small btn-ghost" onClick={() => resendInvite(u)}>Resend invite</button>}
                 {isAdmin && u.is_suspended && <button className="btn btn-small btn-primary" onClick={() => lift(u)}>Lift suspension</button>}
                 {isAdmin && u.photo_url && u.id !== me.id && <button className="btn btn-small btn-ghost" onClick={() => setRemoving(u)}>Remove photo</button>}
               </td>
@@ -94,6 +230,7 @@ export default function Users() {
           ))}
         </tbody>
       </table></div>
+      {adding && <AddStudents onClose={() => setAdding(false)} onDone={(msg) => { setNotice(msg); load() }} />}
       {editing && (
         <Modal title="Registration number" onClose={() => setEditing(null)}>
           <form onSubmit={saveRegNumber}>

@@ -30,7 +30,8 @@ export default function Login() {
       navigate(data.user.role === 'student' ? '/resources' : '/approvals')
     } catch (err) {
       setError(errorMessage(err))
-      setUnverified(err?.response?.data?.code === 'email_not_verified')
+      const code = err?.response?.data?.code
+      setUnverified(code === 'email_not_verified' ? 'verify' : code === 'not_activated' ? 'invite' : false)
     } finally {
       setBusy(false)
     }
@@ -53,7 +54,11 @@ export default function Login() {
         <Alert kind="success">{notice}</Alert>
         <Alert>
           {error}
-          {unverified && <button type="button" className="link-btn" onClick={resend}>Resend the verification email</button>}
+          {unverified && (
+            <button type="button" className="link-btn" onClick={resend}>
+              {unverified === 'invite' ? 'Send my invitation email again' : 'Resend the verification email'}
+            </button>
+          )}
         </Alert>
         <label>Email
           <input type="email" autoComplete="email" required value={form.email}
@@ -70,7 +75,9 @@ export default function Login() {
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? <span className="spinner" aria-label="Signing in" /> : 'Sign in'}
         </button>
-        <p className="muted small center">New here? <Link to="/register">Create a student account</Link></p>
+        <p className="muted small center">
+          First time here? The university creates your account and emails you a link to set your password.
+        </p>
       </form>
     </AuthShell>
   )

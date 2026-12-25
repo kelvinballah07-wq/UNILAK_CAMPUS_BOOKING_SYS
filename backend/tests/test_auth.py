@@ -19,56 +19,26 @@ def link_token(index=-1):
     return outbox[index]["text"].split("token=")[1].split()[0]
 
 
-def register(client, email="new@unilak.ac.rw", password="Password123"):
-    return client.post("/api/auth/register", json={
-        "full_name": "New Student", "email": email, "password": password})
+def test_students_cannot_create_their_own_accounts(client):
+    r = client.post("/api/auth/register", json={
+        "full_name": "New Student", "email": "new@unilak.ac.rw", "password": "Password123"})
+    assert r.status_code == 403 and r.get_json()["code"] == "registration_closed"
+    assert outbox == []
 
 
-def test_register_sends_verification_and_blocks_login_until_verified(client):
-    r = register(client)
-    assert r.status_code == 201
-    assert r.get_json()["email_sent"] is True
-    assert outbox[-1]["to"] == "new@unilak.ac.rw"
-    assert "/verify-email?token=" in outbox[-1]["text"]
-
-    blocked = client.post("/api/auth/login", json={"email": "new@unilak.ac.rw", "password": "Password123"})
-    assert blocked.status_code == 403
-    assert blocked.get_json()["code"] == "email_not_verified"
-
-    verified = client.post("/api/auth/verify-email", json={"token": link_token()})
-    assert verified.status_code == 200
-    assert verified.get_json()["user"]["email_verified"] is True
-    assert "token" in verified.get_json()
-    assert login(client, "new@unilak.ac.rw")
-
-
-def test_weak_password_and_duplicate_email_refused(client):
-    assert register(client, password="short1").status_code == 400
-    assert register(client, password="onlyletters").status_code == 400
-    assert register(client).status_code == 201
-    assert register(client).status_code == 409
-
-
-def test_bad_and_expired_verification_links(client, app):
-    register(client)
+def test_older_unverified_accounts_can_still_confirm_their_email(client, app):
+    with app.app_context():
+        make_user("old@unilak.ac.rw", verified=False)
+    blocked = client.post("/api/auth/login", json={"email": "old@unilak.ac.rw", "password": "Password123"})
+    assert blocked.status_code == 403 and blocked.get_json()["code"] == "email_not_verified"
+    a = client.post("/api/auth/resend-verification", json={"email": "old@unilak.ac.rw"})
+    b = client.post("/api/auth/resend-verification", json={"email": "nobody@unilak.ac.rw"})
+    assert a.get_json() == b.get_json()          # does not reveal which emails have accounts
+    assert len(outbox) == 1 and "/verify-email?token=" in outbox[0]["text"]
     token = link_token()
     assert client.post("/api/auth/verify-email", json={"token": token + "x"}).get_json()["code"] == "invalid"
-    app.config["VERIFY_TOKEN_HOURS"] = 0
-    with patch("itsdangerous.timed.TimestampSigner.get_timestamp", return_value=0):
-        old = client.post("/api/auth/register", json={
-            "full_name": "Old", "email": "old@unilak.ac.rw", "password": "Password123"})
-        assert old.status_code == 201
-    expired = client.post("/api/auth/verify-email", json={"token": link_token()})
-    assert expired.get_json()["code"] == "expired"
-
-
-def test_resend_verification_does_not_reveal_accounts(client):
-    register(client)
-    outbox.clear()
-    a = client.post("/api/auth/resend-verification", json={"email": "new@unilak.ac.rw"})
-    b = client.post("/api/auth/resend-verification", json={"email": "nobody@unilak.ac.rw"})
-    assert a.get_json() == b.get_json()
-    assert len(outbox) == 1 and outbox[0]["to"] == "new@unilak.ac.rw"
+    assert client.post("/api/auth/verify-email", json={"token": token}).status_code == 200
+    assert login(client, "old@unilak.ac.rw")
 
 
 def test_forgot_and_reset_password_link_works_once(client):

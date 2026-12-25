@@ -45,6 +45,10 @@ class User(db.Model):
     failed_logins = db.Column(db.Integer, nullable=False, default=0)
     locked_until = db.Column(db.DateTime)
     suspended_until = db.Column(db.DateTime)
+    # Accounts are created by an administrator; a student can sign in only after setting a
+    # password from the invitation email, which also proves the email address.
+    activated = db.Column(db.Boolean, nullable=False, default=True)
+    invited_at = db.Column(db.DateTime)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
     email_verified_at = db.Column(db.DateTime)
     # Changes every time a new photo is uploaded, so browsers never show an old one.
@@ -90,6 +94,8 @@ class User(db.Model):
             "suspended_until": iso(self.suspended_until),
             "is_suspended": self.is_suspended(),
             "email_verified": self.email_verified,
+            "activated": self.activated,
+            "invited_at": iso(self.invited_at),
             "photo_url": f"/api/photos/{self.photo_key}" if self.photo_key else None,
             "created_at": iso(self.created_at),
         }

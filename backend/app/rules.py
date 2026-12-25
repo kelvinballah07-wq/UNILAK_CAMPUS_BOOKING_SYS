@@ -67,6 +67,8 @@ MAX_WAITLIST_ENTRIES = 5            # active waiting-list entries per student
 # --- Sign-in protection ---
 LOGIN_MAX_FAILURES = 5          # wrong passwords in a row before the account is locked
 LOGIN_LOCK_MINUTES = 15         # how long it stays locked
+INVITE_LINK_HOURS = 72         # how long a "set your password" invitation link works
+IMPORT_MAX_ROWS = 2000         # most students in one class-list upload
 REMEMBER_ME_DAYS = 30          # how long "Remember me" keeps someone signed in
 LOGIN_ATTEMPTS_PER_IP = 20      # sign-in attempts per address per 15 minutes (any account)
 EMAIL_REQUESTS_PER_IP = 5       # sign-ups, password-reset and verification emails per address per hour

@@ -1,22 +1,14 @@
 from conftest import login, make_resource, make_user, slot
 
 
-def test_register_login_and_me(client):
-    from app.services.mailer import outbox
-    outbox.clear()
-    r = client.post("/api/auth/register", json={
-        "full_name": "Kelvin Test", "email": "kelvin@unilak.ac.rw",
-        "password": "Password123", "reg_number": "UNILAK/1"})
-    assert r.status_code == 201 and "token" not in r.get_json()
-    token = outbox[-1]["text"].split("token=")[1].split()[0]
-    client.post("/api/auth/verify-email", json={"token": token})
-
+def test_login_and_me(client):
+    make_user("kelvin@unilak.ac.rw")
     assert client.post("/api/auth/login", json={"email": "kelvin@unilak.ac.rw",
                                                 "password": "wrong-password"}).status_code == 401
     headers = login(client, "kelvin@unilak.ac.rw")
     me = client.get("/api/auth/me", headers=headers).get_json()
     assert me["email"] == "kelvin@unilak.ac.rw"
-    assert me["reliability_score"] == 100
+    assert me["reliability_score"] == 100 and me["activated"] is True
 
 
 def test_routes_need_login_and_roles(client, app):

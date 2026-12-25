@@ -10,7 +10,7 @@ import ManageResources from './pages/ManageResources'
 import MyBookings from './pages/MyBookings'
 import Notifications from './pages/Notifications'
 import Announcements from './pages/Announcements'
-import Register from './pages/Register'
+import Activate from './pages/Activate'
 import ResetPassword from './pages/ResetPassword'
 import ResourceCalendar from './pages/ResourceCalendar'
 import Resources from './pages/Resources'
@@ -31,7 +31,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+      {/* Students no longer sign themselves up; old links land on the sign-in page */}
+      <Route path="/register" element={<Navigate to="/login" replace />} />
+      <Route path="/activate" element={<Activate />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
