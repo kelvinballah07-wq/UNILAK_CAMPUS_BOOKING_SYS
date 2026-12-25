@@ -157,7 +157,8 @@ export default function ResourceCalendar() {
           }}
         />
       </div>
-
+      
+      <br>
       <div>
       {bookable && (
           <button className="btn btn-primary btn-small legend-action" onClick={() => setDraft(draftFrom(resource))}>
@@ -165,6 +166,7 @@ export default function ResourceCalendar() {
           </button>
         )}
       </div>
+      </br>
 
       {draft && (
         <BookingForm resource={resource} initial={draft} busy={busy} schedule={schedule}
