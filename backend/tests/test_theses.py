@@ -60,6 +60,7 @@ def test_librarian_adds_and_student_reads_pictures_not_text(client, app, people)
     assert item["citation"].startswith("Kelvin Ballah (2026). Library and laboratory booking system")
     assert item["keywords"] == ["booking", "library", "QR code"]
 
+    client.post("/api/theses/agreement", headers=sh)
     page = client.get(f"/api/theses/{tid}/pages/1", headers=sh)
     assert page.status_code == 200 and page.mimetype == "image/png"
     assert page.data.startswith(b"\x89PNG")
@@ -76,6 +77,7 @@ def test_download_only_when_allowed(client, app, people):
     lh = login(client, "lib@unilak.ac.rw")
     tid = add(client, lh, allow_download="1").get_json()["id"]
     sh = login(client, "stu@unilak.ac.rw")
+    client.post("/api/theses/agreement", headers=sh)
     got = client.get(f"/api/theses/{tid}/download", headers=sh)
     assert got.status_code == 200 and got.data.startswith(b"%PDF")
     assert "attachment" in got.headers["Content-Disposition"]
@@ -104,7 +106,9 @@ def test_large_pdfs_are_stored_in_pieces(client, app, people, monkeypatch):
     tid = add(client, lh, pdf=pdf, allow_download="1").get_json()["id"]
     with app.app_context():
         assert ThesisChunk.query.filter_by(thesis_id=tid).count() == -(-len(pdf) // 500)
-    got = client.get(f"/api/theses/{tid}/download", headers=login(client, "stu@unilak.ac.rw"))
+    sh = login(client, "stu@unilak.ac.rw")
+    client.post("/api/theses/agreement", headers=sh)
+    got = client.get(f"/api/theses/{tid}/download", headers=sh)
     assert got.data == pdf
 
 
@@ -123,3 +127,31 @@ def test_search_filters_and_removal(client, app, people):
     with app.app_context():
         assert ThesisChunk.query.filter_by(thesis_id=a).count() == 0
     assert len(titles("")) == 1
+
+
+def test_students_accept_the_agreement_before_reading(client, app, people):
+    lh = login(client, "lib@unilak.ac.rw")
+    tid = add(client, lh, allow_download="1").get_json()["id"]
+    sh = login(client, "stu@unilak.ac.rw")
+    detail = client.get(f"/api/theses/{tid}", headers=sh).get_json()
+    assert detail["agreement_needed"] is True and "screenshot" in detail["agreement_text"]
+    for url in (f"/api/theses/{tid}/pages/1", f"/api/theses/{tid}/download"):
+        refused = client.get(url, headers=sh)
+        assert refused.status_code == 403 and refused.get_json()["code"] == "agreement_required"
+    assert client.post("/api/theses/agreement", headers=sh).status_code == 200
+    assert client.get(f"/api/theses/{tid}", headers=sh).get_json()["agreement_needed"] is False
+    assert client.get(f"/api/theses/{tid}/pages/1", headers=sh).status_code == 200
+    # Library staff never need it
+    assert client.get(f"/api/theses/{tid}", headers=lh).get_json()["agreement_needed"] is False
+
+
+def test_student_pages_carry_their_name_and_differ_from_staff_pages(client, app, people):
+    lh = login(client, "lib@unilak.ac.rw")
+    tid = add(client, lh).get_json()["id"]
+    sh = login(client, "stu@unilak.ac.rw")
+    client.post("/api/theses/agreement", headers=sh)
+    staff_page = client.get(f"/api/theses/{tid}/pages/1", headers=lh).data
+    student_page = client.get(f"/api/theses/{tid}/pages/1", headers=sh).data
+    assert student_page != staff_page
+    a, b = pymupdf.Pixmap(staff_page), pymupdf.Pixmap(student_page)
+    assert (a.width, a.height) == (b.width, b.height)   # same page, stamped, not resized

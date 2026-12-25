@@ -44,7 +44,13 @@ CHECKS_MIN_INTERVAL_SECONDS = 60  # how often requests may trigger the checks
 THESIS_MIN_MARK = 14            # out of 20: only projects marked this or higher can be added
 THESIS_MAX_BYTES = 20 * 1024 * 1024
 THESIS_CHUNK_BYTES = 1024 * 1024   # PDFs are stored in 1 MB pieces (fits TiDB's row size limit)
-THESIS_PAGE_ZOOM = 1.6          # page images are rendered at 1.6 x the PDF size
+THESIS_PAGE_ZOOM = 1.6
+THESIS_TERMS = (
+    "I will read these theses only for my own study. I will not screenshot, photograph, copy, "
+    "share or publish any part of them. I understand that every page carries my name, registration "
+    "number and the time I read it, that my reading is recorded, and that a copy found outside this "
+    "system can be traced to me and reported to the university."
+)          # page images are rendered at 1.6 x the PDF size
 THESIS_DEPARTMENTS = ("Computing", "Business and management", "Accounting and finance", "Economics",
                       "Law", "Education", "Environment and development", "Other")
 

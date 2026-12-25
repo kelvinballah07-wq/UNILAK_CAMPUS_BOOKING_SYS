@@ -16,7 +16,7 @@ from .. import rules
 from ..auth_utils import login_required
 from ..extensions import db
 from ..models import Thesis, ThesisChunk
-from ..utils import ApiError, utcnow
+from ..utils import ApiError, local_str, utcnow
 
 bp = Blueprint("theses", __name__, url_prefix="/api/theses")
 
@@ -108,6 +108,42 @@ def _render_page(thesis, number):
     return png
 
 
+def _personal_mark(user):
+    """Who is reading, and when: drawn into every page a student opens."""
+    parts = [user.full_name]
+    if user.reg_number:
+        parts.append(user.reg_number)
+    parts.append(local_str(utcnow(), "%d %b %Y %H:%M"))
+    return "  |  ".join(parts)
+
+
+def _stamp(png, mark):
+    """Tile the reader's name, registration number and the time diagonally across the page picture.
+    It is part of the image the server sends, so it shows in any screenshot or photo of the page
+    and cannot be removed in the browser."""
+    with pymupdf.open() as doc:
+        base = pymupdf.Pixmap(png)
+        width, height = base.width, base.height
+        page = doc.new_page(width=width, height=height)
+        page.insert_image(page.rect, stream=png)
+        size = max(14, width / 46)
+        centre = pymupdf.Point(width / 2, height / 2)
+        step_y = size * 5.2
+        line = (mark + "      ") * 3
+        y = -height * 0.4
+        row = 0
+        while y < height * 1.4:
+            x = -width * 0.5 + (row % 2) * size * 6
+            try:
+                page.insert_text(pymupdf.Point(x, y), line, fontsize=size, color=(0.55, 0.1, 0.1),
+                                 fill_opacity=0.13, morph=(centre, pymupdf.Matrix(-30)))
+            except Exception:  # noqa: BLE001 - never fail a page over its watermark
+                break
+            y += step_y
+            row += 1
+        return page.get_pixmap(alpha=False).tobytes("png")
+
+
 # ---------- routes ----------
 
 @bp.get("")
@@ -136,7 +172,26 @@ def list_theses():
 @login_required
 def get_thesis(thesis_id):
     thesis = _thesis(thesis_id)
-    return jsonify(thesis.to_dict(staff_view=_can_manage(current_user)))
+    data = thesis.to_dict(staff_view=_can_manage(current_user))
+    data["can_manage"] = _can_manage(current_user)
+    data["agreement_needed"] = _agreement_needed(current_user)
+    data["agreement_text"] = rules.THESIS_TERMS
+    return jsonify(data)
+
+
+def _agreement_needed(user):
+    """Students accept the reading agreement once before their first thesis; staff look after the library."""
+    return not _can_manage(user) and user.thesis_terms_at is None
+
+
+@bp.post("/agreement")
+@login_required
+def accept_agreement():
+    if current_user.thesis_terms_at is None:
+        current_user.thesis_terms_at = utcnow()
+        db.session.commit()
+    return jsonify({"message": "Thank you. You can now read the thesis library.",
+                    "accepted_at": current_user.thesis_terms_at.isoformat()})
 
 
 def _text(data, key, label, limit, required=True):
@@ -244,12 +299,17 @@ def remove_thesis(thesis_id):
 def page_image(thesis_id, number):
     """One page as a watermarked picture. No text layer, so nothing to highlight or copy."""
     thesis = _thesis(thesis_id)
+    if _agreement_needed(current_user):
+        raise ApiError("Accept the reading agreement before opening a thesis.", 403, code="agreement_required")
     if not 1 <= number <= thesis.page_count:
         raise ApiError("That page does not exist.", 404)
     if number == 1:
         thesis.views += 1
         db.session.commit()
-    response = Response(_render_page(thesis, number), mimetype="image/png")
+    png = _render_page(thesis, number)
+    if not _can_manage(current_user):
+        png = _stamp(png, _personal_mark(current_user))
+    response = Response(png, mimetype="image/png")
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Content-Disposition"] = "inline"
     return response
@@ -261,6 +321,8 @@ def download(thesis_id):
     thesis = _thesis(thesis_id)
     if not thesis.allow_download and not _can_manage(current_user):
         raise ApiError("This thesis can only be read online.", 403)
+    if _agreement_needed(current_user):
+        raise ApiError("Accept the reading agreement before opening a thesis.", 403, code="agreement_required")
     thesis.downloads += 1
     db.session.commit()
     safe = "".join(c for c in thesis.title if c.isalnum() or c in " -_")[:80].strip() or "thesis"

@@ -52,6 +52,7 @@ class User(db.Model):
     # Set by an administrator when the account is turned off (student left, account misused).
     # The account and its history stay; it cannot sign in or book until reactivated.
     deactivated_at = db.Column(db.DateTime)
+    thesis_terms_at = db.Column(db.DateTime)  # when the student accepted the thesis reading agreement
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
     email_verified_at = db.Column(db.DateTime)
     # Changes every time a new photo is uploaded, so browsers never show an old one.

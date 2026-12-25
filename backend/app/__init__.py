@@ -102,7 +102,7 @@ def create_app(config_overrides=None):
                 info["fix"] = "Run: flask --app wsgi init-db (with DATABASE_URL pointing here)"
             else:
                 cols = {c["name"] for c in inspect(db.engine).get_columns("users")}
-                if "failed_logins" not in cols:
+                if {c.name for c in User.__table__.columns} - cols:
                     info["database"] = "connected, but older than the code"
                     info["fix"] = "Run: flask --app wsgi upgrade-db (with DATABASE_URL pointing here)"
                 else:
@@ -293,6 +293,7 @@ def create_app(config_overrides=None):
                 ("users", "activated", "BOOLEAN NOT NULL DEFAULT 1"),
                 ("users", "invited_at", "DATETIME NULL"),
                 ("users", "deactivated_at", "DATETIME NULL"),
+                ("users", "thesis_terms_at", "DATETIME NULL"),
             ]
             for table, column, kind in new_columns:
                 if column not in {c["name"] for c in inspect(db.engine).get_columns(table)}:
