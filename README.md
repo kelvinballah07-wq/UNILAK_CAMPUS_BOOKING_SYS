@@ -191,6 +191,15 @@ Users page. Staff without a department handle both areas until one is set.
   checks, the registration-number lock, the photo checks and the booking rules.
 - Logging out asks for confirmation.
 
+### Thesis library
+Library staff (and administrators) add past theses as PDF files so current students can read them as guidance.
+
+- **Adding a thesis:** Thesis library, then **Add a thesis**. Enter the title, author, supervisor, department, year, abstract, keywords and final mark, and attach the PDF (up to 20 MB). Only theses marked 14/20 or higher can be added, and staff must confirm the author agreed to share it.
+- **Reading:** students search by title, author, keyword, department or year, open a thesis to see its abstract and citation, then **Read online**.
+- **Copy protection:** pages are sent as pictures, not text, so there is nothing to highlight or copy. Right-click, dragging, printing and the copy, save, print and select-all shortcuts are blocked, and every page carries a watermark with the reader's name and registration number. Screenshots and phone photos cannot be blocked by any website; the watermark shows who took them.
+- **Downloads:** off by default. Staff can allow the download of a thesis when the author agreed to it.
+- **Storage:** PDFs are kept in the database in 1 MB pieces (table `thesis_chunks`), because Render's disk is wiped on every restart.
+
 ### Settings (account menu, top right)
 
 - **Profile:**

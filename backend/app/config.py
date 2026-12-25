@@ -28,7 +28,7 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Largest upload accepted (profile photos). The app resizes photos before upload.
-    MAX_CONTENT_LENGTH = 3 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 22 * 1024 * 1024  # thesis PDFs up to 20 MB; photos have their own 2 MB limit
 
     # Comma-separated list of frontend addresses allowed to call the API
     CORS_ORIGINS = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]

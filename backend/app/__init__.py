@@ -66,8 +66,9 @@ def create_app(config_overrides=None):
     def expired_token(_header, _payload):
         return jsonify({"error": "Your session has expired. Please log in again."}), 401
 
-    from .routes import admin, analytics, announcements, auth, bookings, photos, resources, schedule
-    for module in (auth, resources, bookings, admin, analytics, photos, schedule, announcements):
+    from .routes import (admin, analytics, announcements, auth, bookings, photos, resources, schedule,
+                         theses)
+    for module in (auth, resources, bookings, admin, analytics, photos, schedule, announcements, theses):
         app.register_blueprint(module.bp)
 
     app.register_error_handler(ApiError, error_response)
@@ -150,7 +151,7 @@ def create_app(config_overrides=None):
 
     @app.errorhandler(413)
     def too_large(_e):
-        return jsonify({"error": "The file is too large. Photos must be smaller than 2 MB."}), 413
+        return jsonify({"error": "The file is too large. Photos must be under 2 MB and thesis PDFs under 20 MB."}), 413
 
     @app.errorhandler(JWTExtendedException)
     @app.errorhandler(PyJWTError)

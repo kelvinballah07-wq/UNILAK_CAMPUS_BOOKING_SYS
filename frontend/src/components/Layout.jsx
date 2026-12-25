@@ -124,7 +124,7 @@ export default function Layout() {
     document.fonts?.ready.then(place)
     return () => window.removeEventListener('resize', place)
   }, [location.pathname])
-  const links = [{ to: '/resources', label: 'Resources' }]
+  const links = [{ to: '/resources', label: 'Resources' }, { to: '/theses', label: 'Thesis library' }]
   if (!isStaff) links.push({ to: '/my-bookings', label: 'My bookings' }, { to: '/announcements', label: 'Announcements' })
   if (isStaff) {
     links.push(
@@ -137,10 +137,40 @@ export default function Layout() {
     )
   }
 
+  // Compact header (menu button) on phones, and on any screen where the links do not fit in one row
+  const [compact, setCompact] = useState(() => window.innerWidth <= 900)
+  const collapsedAt = useRef(0)
+  useLayoutEffect(() => {
+    const check = () => {
+      const width = window.innerWidth
+      if (width <= 900) { setCompact(true); return }
+      if (compact) {
+        if (width > collapsedAt.current) setCompact(false) // try the full row again; re-checked below
+        return
+      }
+      const nav = navRef.current
+      if (nav && nav.scrollWidth > nav.clientWidth + 1) {
+        collapsedAt.current = width
+        setCompact(true)
+      }
+    }
+    check()
+    document.fonts?.ready.then(check)
+    window.addEventListener('resize', check)
+    // Also re-check when the links themselves change size (web fonts, translated labels)
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null
+    if (ro && navRef.current) {
+      ro.observe(navRef.current)
+      navRef.current.querySelectorAll('a').forEach((a) => ro.observe(a))
+    }
+    return () => { window.removeEventListener('resize', check); ro?.disconnect() }
+  }, [compact, links.length])
+  useEffect(() => { if (!compact) setNavOpen(false) }, [compact])
+
   return (
     <div className="app">
       <a href="#main" className="skip-link">Skip to content</a>
-      <header className="topbar">
+      <header className={`topbar ${compact ? 'compact' : ''}`}>
         <Link to="/resources" className="brand">
           {/* University logo: frontend/public/unilak-logo.png (falls back to the app icon) */}
           <img src="/unilak-logo.png" alt="UNILAK logo" style={{ height: 36, width: "auto" }}

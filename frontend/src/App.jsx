@@ -10,6 +10,10 @@ import ManageResources from './pages/ManageResources'
 import MyBookings from './pages/MyBookings'
 import Notifications from './pages/Notifications'
 import Announcements from './pages/Announcements'
+import Theses from './pages/Theses'
+import ThesisDetail from './pages/ThesisDetail'
+import ThesisReader from './pages/ThesisReader'
+import AddThesis from './pages/AddThesis'
 import Activate from './pages/Activate'
 import ResetPassword from './pages/ResetPassword'
 import ResourceCalendar from './pages/ResourceCalendar'
@@ -43,6 +47,10 @@ export default function App() {
         <Route path="/my-bookings" element={<RequireAuth student><MyBookings /></RequireAuth>} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/announcements" element={<Announcements />} />
+        <Route path="/theses" element={<Theses />} />
+        <Route path="/theses/new" element={<RequireAuth staff><AddThesis /></RequireAuth>} />
+        <Route path="/theses/:id" element={<ThesisDetail />} />
+        <Route path="/theses/:id/read" element={<ThesisReader />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/approvals" element={<RequireAuth staff><Approvals /></RequireAuth>} />
         <Route path="/desk" element={<RequireAuth staff><Desk /></RequireAuth>} />

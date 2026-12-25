@@ -40,6 +40,14 @@ OPEN_HOURS_PER_DAY = 12   # used to compute utilization of a resource
 CHECKS_MIN_INTERVAL_SECONDS = 60  # how often requests may trigger the checks
 
 # Longest feedback message staff can send with an approval or rejection
+# Thesis library: past final-year projects students can read
+THESIS_MIN_MARK = 14            # out of 20: only projects marked this or higher can be added
+THESIS_MAX_BYTES = 20 * 1024 * 1024
+THESIS_CHUNK_BYTES = 1024 * 1024   # PDFs are stored in 1 MB pieces (fits TiDB's row size limit)
+THESIS_PAGE_ZOOM = 1.6          # page images are rendered at 1.6 x the PDF size
+THESIS_DEPARTMENTS = ("Computing", "Business and management", "Accounting and finance", "Economics",
+                      "Law", "Education", "Environment and development", "Other")
+
 # Announcements from library or laboratory staff to students
 ANNOUNCEMENT_TITLE_MAX = 120
 ANNOUNCEMENT_MAX_CHARS = 1000

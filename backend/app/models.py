@@ -456,3 +456,75 @@ class Announcement(db.Model):
             data.update({"emailed": self.emailed, "recipients": self.recipients,
                          "sender_id": self.sender_id})
         return data
+
+
+class Thesis(db.Model):
+    """A past student's final-year project, added by library staff for students to read."""
+    __tablename__ = "theses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(255), nullable=False)
+    author_name = db.Column(db.String(120), nullable=False)
+    supervisor = db.Column(db.String(120))
+    department = db.Column(db.String(60), nullable=False)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    abstract = db.Column(db.Text, nullable=False)
+    keywords = db.Column(db.String(255))
+    # Kept for the record and checked on entry (rules.THESIS_MIN_MARK); never shown to students
+    final_mark = db.Column(db.Float, nullable=False)
+    allow_download = db.Column(db.Boolean, nullable=False, default=False)
+    consent_confirmed = db.Column(db.Boolean, nullable=False, default=False)
+    file_name = db.Column(db.String(255))
+    file_size = db.Column(db.Integer, nullable=False, default=0)
+    page_count = db.Column(db.Integer, nullable=False, default=0)
+    views = db.Column(db.Integer, nullable=False, default=0)
+    downloads = db.Column(db.Integer, nullable=False, default=0)
+    added_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    adder = db.relationship("User")
+    chunks = db.relationship("ThesisChunk", cascade="all, delete-orphan", lazy="dynamic",
+                             order_by="ThesisChunk.seq")
+
+    def citation(self):
+        return (f"{self.author_name} ({self.year}). {self.title} "
+                "[Final-year project, University of Lay Adventists of Kigali].")
+
+    def to_dict(self, staff_view=False):
+        data = {
+            "id": self.id,
+            "title": self.title,
+            "author_name": self.author_name,
+            "supervisor": self.supervisor,
+            "department": self.department,
+            "year": self.year,
+            "abstract": self.abstract,
+            "keywords": [k.strip() for k in (self.keywords or "").split(",") if k.strip()],
+            "allow_download": self.allow_download,
+            "page_count": self.page_count,
+            "citation": self.citation(),
+            "created_at": iso(self.created_at),
+        }
+        if staff_view:
+            data.update({
+                "final_mark": self.final_mark,
+                "file_name": self.file_name,
+                "file_size": self.file_size,
+                "views": self.views,
+                "downloads": self.downloads,
+                "added_by": self.adder.full_name if self.adder else None,
+            })
+        return data
+
+
+class ThesisChunk(db.Model):
+    """One piece of a thesis PDF. Files live in the database, not on the server's disk,
+    because the host's disk is wiped on every deploy."""
+    __tablename__ = "thesis_chunks"
+    __table_args__ = (db.UniqueConstraint("thesis_id", "seq", name="uq_thesis_chunk"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    thesis_id = db.Column(db.Integer, db.ForeignKey("theses.id", ondelete="CASCADE"), nullable=False,
+                          index=True)
+    seq = db.Column(db.Integer, nullable=False)
+    data = db.Column(db.LargeBinary().with_variant(MEDIUMBLOB(), "mysql"), nullable=False)
