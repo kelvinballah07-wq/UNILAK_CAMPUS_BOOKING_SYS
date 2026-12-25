@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
-import { Alert, Avatar, Modal, PageHeader, ScoreBadge } from '../components/ui'
+import { Alert, Avatar, Modal, PageHeader, ScoreBadge, Skeleton } from '../components/ui'
 import { AREA_LABELS, fmtDateTime } from '../format'
 
 const TEMPLATE = 'Full name,Registration number,Email\nAmina Uwase,UNILAK/2024/0101,amina.uwase@unilak.ac.rw\n'
@@ -123,6 +123,7 @@ export default function Users() {
   const { user: me } = useAuth()
   const isAdmin = me.role === 'admin'
   const [users, setUsers] = useState([])
+  const [loaded, setLoaded] = useState(false)
   const [filter, setFilter] = useState('')
   const [error, setError] = useState('')
   const [history, setHistory] = useState(null)
@@ -133,7 +134,7 @@ export default function Users() {
   const [showDeactivated, setShowDeactivated] = useState(false)
   const [notice, setNotice] = useState('')
 
-  const load = () => api.get('/users').then(({ data }) => setUsers(data)).catch((err) => setError(errorMessage(err)))
+  const load = () => api.get('/users').then(({ data }) => setUsers(data)).catch((err) => setError(errorMessage(err))).finally(() => setLoaded(true))
   useEffect(() => { load() }, [])
 
   const setRole = async (u, role) => {
@@ -209,7 +210,7 @@ export default function Users() {
       )}
       <Alert kind="success" onClose={() => setNotice('')}>{notice}</Alert>
       <Alert onClose={() => setError('')}>{error}</Alert>
-      <div className="table-wrap"><table className="users-table">
+      {!loaded ? <Skeleton rows={8} variant="table" cols={6} /> : <div className="table-wrap"><table className="users-table">
         <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Score</th><th>Suspended until</th><th /></tr></thead>
         <tbody>
           {shown.map((u) => (
@@ -260,7 +261,7 @@ export default function Users() {
             </tr>
           ))}
         </tbody>
-      </table></div>
+      </table></div>}
       {deactivating && (
         <Modal title={`Deactivate ${deactivating.full_name}?`} onClose={() => setDeactivating(null)}>
           <div className="person person-row"><Avatar user={deactivating} size={40} />

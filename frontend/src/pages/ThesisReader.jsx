@@ -15,6 +15,7 @@ export default function ThesisReader() {
   const [thesis, setThesis] = useState(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [drawn, setDrawn] = useState(false) // first page on screen yet?
   const [error, setError] = useState('')
   const canvasRef = useRef(null)
   const cache = useRef(new Map()) // page number -> ImageBitmap
@@ -45,6 +46,7 @@ export default function ThesisReader() {
       canvas.height = bitmap.height
       canvas.getContext('2d').drawImage(bitmap, 0, 0)
       setLoading(false)
+      setDrawn(true)
       setError('')
       if (page < thesis.page_count) fetchPage(page + 1).catch(() => {})
     }).catch((err) => { if (!cancelled) { setLoading(false); setError(errorMessage(err)) } })
@@ -84,12 +86,19 @@ export default function ThesisReader() {
       </header>
       <main className="reader-stage">
         {error ? <p className="reader-error">{error}</p> : (
-          <div className={`reader-page ${loading ? 'is-loading' : ''}`}>
+          <div className={`reader-page ${loading ? 'is-loading' : ''} ${drawn ? '' : 'is-first'}`}>
+            {!drawn && (
+              <div className="reader-sheet" role="status" aria-label="Loading page">
+                <span className="bone" style={{ width: '55%', height: 18 }} />
+                {[92, 100, 96, 100, 70, 0, 100, 94, 100, 88, 60, 0, 100, 97, 100, 80].map((w, i) =>
+                  w ? <span key={i} className="bone" style={{ width: `${w}%`, height: 9 }} /> : <span key={i} className="sheet-gap" />)}
+              </div>
+            )}
             <canvas ref={canvasRef} aria-label={`Page ${page} of ${thesis?.page_count || ''}`} />
             <div className="reader-mark" aria-hidden="true">
               {Array.from({ length: 6 }, (_, i) => <span key={i}>{mark}</span>)}
             </div>
-            {loading && <span className="spinner reader-spinner" aria-label="Loading page" />}
+            {loading && drawn && <span className="reader-shimmer" role="status" aria-label="Loading page" />}
           </div>
         )}
       </main>

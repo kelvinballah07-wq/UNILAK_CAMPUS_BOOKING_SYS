@@ -21,10 +21,11 @@ import Resources from './pages/Resources'
 import Settings from './pages/Settings'
 import Users from './pages/Users'
 import VerifyEmail from './pages/VerifyEmail'
+import { AppSkeleton } from './components/ui'
 
 function RequireAuth({ children, staff, student }) {
   const { user, loading, isStaff } = useAuth()
-  if (loading) return <div className="loading"><span className="spinner spinner-lg" /></div>
+  if (loading) return <AppSkeleton />
   if (!user) return <Navigate to="/login" replace />
   if (staff && !isStaff) return <Navigate to="/resources" replace />
   if (student && isStaff) return <Navigate to="/approvals" replace />

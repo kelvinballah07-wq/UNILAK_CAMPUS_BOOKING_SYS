@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
 import OpeningHours from '../components/OpeningHours'
-import { Alert, Empty, Modal, PageHeader, StatusBadge } from '../components/ui'
+import { Alert, Empty, Modal, PageHeader, Skeleton, StatusBadge } from '../components/ui'
 import { AREA_LABELS, fmtDate, fmtDateTime, minutesText, scopeNote, TYPE_LABELS } from '../format'
 
 const BLANK = {
@@ -49,6 +49,7 @@ export default function ManageResources() {
   const myArea = user.role === 'staff' ? user.department : null // null: both areas
   const [tab, setTab] = useState('resources')
   const [resources, setResources] = useState([])
+  const [loaded, setLoaded] = useState(false)
   const [records, setRecords] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -61,6 +62,7 @@ export default function ManageResources() {
     api.get('/resources/maintenance')])
     .then(([r, m]) => { setResources(r.data); setRecords(m.data) })
     .catch((err) => setError(errorMessage(err)))
+    .finally(() => setLoaded(true))
   useEffect(() => { load() }, [])
 
   const save = async (e) => {
@@ -108,7 +110,7 @@ export default function ManageResources() {
         <button role="tab" aria-selected={tab === 'hours'} className={tab === 'hours' ? 'active' : ''} onClick={() => setTab('hours')}>Opening hours</button>
       </div>
 
-      {tab === 'resources' ? (
+      {tab !== 'hours' && !loaded ? <Skeleton rows={6} variant="table" cols={6} /> : tab === 'resources' ? (
         <div className="table-wrap"><table>
           <thead><tr><th>Name</th><th>Area</th><th>Type</th><th>Status</th><th>Uses since service (X)</th><th>Last service (Y days)</th><th /></tr></thead>
           <tbody>

@@ -59,7 +59,7 @@ export default function ThesisDetail() {
     <>
       <Link to="/theses" className="back-link">Back to thesis library</Link>
       <Alert onClose={() => setError('')}>{error}</Alert>
-      {!thesis ? (!error && <Skeleton rows={4} />) : (
+      {!thesis ? (!error && <Skeleton rows={5} variant="detail" />) : (
         <div className="thesis-detail">
           <aside className="thesis-side">
             <div className="thesis-cover" aria-hidden="true">

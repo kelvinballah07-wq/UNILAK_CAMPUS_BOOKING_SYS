@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import api, { errorMessage } from '../api'
 import { DAY_NAMES, loadHours } from '../hours'
 import { AREA_LABELS, fmtDate } from '../format'
-import { Alert, Modal } from './ui'
+import { Alert, Modal, Skeleton } from './ui'
 
 /** Weekly hours for one desk: open/closed per day with opening and closing times. */
 function WeekEditor({ area, schedule, onSaved }) {
@@ -142,7 +142,7 @@ export default function OpeningHours({ user }) {
   const reload = () => loadHours(true).then((h) => (h ? setData(h) : setError('Could not load opening hours.')))
   useEffect(() => { reload() }, [])
 
-  if (!data) return error ? <Alert>{error}</Alert> : <p className="muted">Loading…</p>
+  if (!data) return error ? <Alert>{error}</Alert> : <Skeleton rows={7} variant="table" cols={4} />
   const closures = [...new Map(areas.flatMap((a) => data[a].closures).map((c) => [c.id, c])).values()]
     .sort((a, b) => a.start_date.localeCompare(b.start_date))
   return (

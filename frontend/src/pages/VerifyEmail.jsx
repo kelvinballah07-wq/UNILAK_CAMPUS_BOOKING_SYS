@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
 import AuthShell from '../components/AuthShell'
+import { Bone } from '../components/ui'
 
 export default function VerifyEmail() {
   const [params] = useSearchParams()
@@ -26,7 +27,7 @@ export default function VerifyEmail() {
   return (
     <AuthShell>
       <div className="auth-card verify">
-        {state.status === 'working' && <><span className="spinner spinner-lg" /><h1>Confirming your email…</h1></>}
+        {state.status === 'working' && <><Bone w={64} h={64} round className="sk-center" /><h1>Confirming your email…</h1><Bone w="70%" className="sk-center" /></>}
         {state.status === 'done' && (
           <>
             <svg className="tick" viewBox="0 0 52 52" width="64" height="64" aria-hidden="true">

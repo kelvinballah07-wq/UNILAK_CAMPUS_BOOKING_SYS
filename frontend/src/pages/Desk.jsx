@@ -2,7 +2,7 @@ import { Html5Qrcode } from 'html5-qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
-import { Alert, Avatar, Empty, Modal, PageHeader, ScoreBadge } from '../components/ui'
+import { Alert, Avatar, Empty, Modal, PageHeader, ScoreBadge, Skeleton } from '../components/ui'
 import { fmtSlot, fmtTime, minutesText, scopeNote } from '../format'
 
 /** Stop a scanner and release the camera, whatever state it is in. */
@@ -91,10 +91,11 @@ export default function Desk() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [lists, setLists] = useState({ out: [], to_collect: [] })
+  const [listsLoaded, setListsLoaded] = useState(false)
   const [camera, setCamera] = useState(false)
   const lastScan = useRef({ code: '', at: 0 })
 
-  const loadLists = () => api.get('/bookings/out').then(({ data }) => setLists(data)).catch(() => {})
+  const loadLists = () => api.get('/bookings/out').then(({ data }) => setLists(data)).catch(() => {}).finally(() => setListsLoaded(true))
   useEffect(() => { loadLists() }, [])
 
   // A return waits here while staff record the item's condition
@@ -207,8 +208,8 @@ export default function Desk() {
         </section>
 
         <section className="panel">
-          <h2>Items out ({lists.out.length})</h2>
-          {lists.out.length === 0 ? <Empty>Nothing is checked out.</Empty> : (
+          <h2>Items out{listsLoaded && ` (${lists.out.length})`}</h2>
+          {!listsLoaded ? <Skeleton rows={3} /> : lists.out.length === 0 ? <Empty>Nothing is checked out.</Empty> : (
             <ul className="desk-list">
               {lists.out.map((b) => {
                 const late = new Date(b.end_time) < now
@@ -225,7 +226,7 @@ export default function Desk() {
             </ul>
           )}
           <h2>To collect today</h2>
-          {lists.to_collect.length === 0 ? <Empty>No equipment collections booked for today.</Empty> : (
+          {!listsLoaded ? <Skeleton rows={2} /> : lists.to_collect.length === 0 ? <Empty>No equipment collections booked for today.</Empty> : (
             <ul className="desk-list">
               {lists.to_collect.map((b) => (
                 <li key={b.id}>

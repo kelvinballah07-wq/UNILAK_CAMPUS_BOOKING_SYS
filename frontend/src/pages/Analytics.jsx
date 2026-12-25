@@ -67,7 +67,7 @@ function BarDetails({ title, subtitle, filter, days, onClose, empty }) {
     <Modal title={title} onClose={onClose} wide className="bar-details">
       <p className="muted">{subtitle}</p>
       <Alert onClose={() => setError('')}>{error}</Alert>
-      {rows === null && !error ? <Skeleton rows={4} /> : rows && rows.length === 0 ? (
+      {rows === null && !error ? <Skeleton rows={5} variant="table" cols={4} /> : rows && rows.length === 0 ? (
         <Empty>{empty || `No bookings here in the last ${days} days.`}</Empty>
       ) : rows && (
         <>
@@ -162,7 +162,7 @@ export default function Analytics() {
     } catch (err) { setError(errorMessage(err)) }
   }
 
-  if (!data) return error ? <Alert>{error}</Alert> : <Skeleton rows={4} />
+  if (!data) return error ? <Alert>{error}</Alert> : <Skeleton variant="stats" />
   const t = data.totals
   const hours = data.by_hour.filter((h) => h.hour >= 6 && h.hour <= 22)
   const statuses = Object.entries(data.by_status)

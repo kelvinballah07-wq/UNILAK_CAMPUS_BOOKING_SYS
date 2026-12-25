@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Modal } from './ui'
+import { Bone, Modal } from './ui'
 
 const VIEW = 240 // size of the crop circle on screen, in pixels
 const OUTPUT = 320 // size of the saved photo, in pixels
@@ -136,7 +136,7 @@ export default function PhotoEditor({ file, onCancel, onSave, busy }) {
   return (
     <Modal title="Position your photo" onClose={onCancel} className="photo-modal">
       {error ? <p className="text-bad">{error}</p> : preparing ? (
-        <p className="muted center preparing"><span className="spinner spinner-lg" /><br />Preparing your photo…</p>
+        <div className="preparing" role="status" aria-label="Preparing your photo"><Bone w={VIEW} h={VIEW} round className="sk-center" /><Bone w="60%" h={8} className="sk-center" /><p className="muted small center">Preparing your photo…</p></div>
       ) : (
         <>
           <p className="muted small">Drag the photo to move it. Use the slider to zoom.</p>

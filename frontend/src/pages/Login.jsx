@@ -73,7 +73,7 @@ export default function Login() {
           Remember me for 30 days
         </label>
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? <span className="spinner" aria-label="Signing in" /> : 'Sign in'}
+          {busy ? 'Signing in…' : 'Sign in'}
         </button>
         <p className="muted small center">
           First time here? The university creates your account and emails you a link to set your password.

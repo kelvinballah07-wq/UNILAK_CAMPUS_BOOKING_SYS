@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import api from '../api'
 import { useAuth } from '../auth'
 import { fmtDateTime } from '../format'
-import { FeedbackMessage } from './ui'
+import { Bone, FeedbackMessage } from './ui'
 
 const SCORE_KINDS = ['penalty', 'suspended', 'no_show']
 
@@ -51,7 +51,7 @@ export default function NotificationBell({ unread, onRead }) {
           <strong>Notifications</strong>
           <Link to="/notifications">See all</Link>
         </div>
-        {items === null ? <p className="muted small bell-empty">Loading…</p>
+        {items === null ? <div className="bell-skeleton" role="status" aria-label="Loading">{[0, 1, 2].map((i) => <div key={i}><Bone w={["80%", "65%", "72%"][i]} /><Bone w="35%" h={9} /></div>)}</div>
           : items.length === 0 ? <p className="muted small bell-empty">You have no notifications yet.</p> : (
             <ul>
               {items.map((n, i) => (

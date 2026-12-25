@@ -40,7 +40,7 @@ export default function ForgotPassword() {
             <label>Email<input type="email" required autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)} /></label>
             <button className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? <span className="spinner" aria-label="Sending" /> : 'Send reset link'}
+              {busy ? 'Sending…' : 'Send reset link'}
             </button>
           </>
         )}

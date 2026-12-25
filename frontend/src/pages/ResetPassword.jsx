@@ -43,7 +43,7 @@ export default function ResetPassword() {
             <PasswordField label="Confirm new password" autoComplete="new-password" value={form.confirm}
               onChange={(e) => setForm({ ...form, confirm: e.target.value })} />
             <button className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? <span className="spinner" aria-label="Saving" /> : 'Save new password'}
+              {busy ? 'Saving…' : 'Save new password'}
             </button>
           </>
         )}

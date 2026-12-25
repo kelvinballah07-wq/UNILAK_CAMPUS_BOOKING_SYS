@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api, { errorMessage } from '../api'
 import { useAuth } from '../auth'
 import AuthShell from '../components/AuthShell'
-import { Alert, PasswordField, PasswordStrength } from '../components/ui'
+import { Alert, Bone, PasswordField, PasswordStrength, Skeleton } from '../components/ui'
 
 /** The link in the invitation email: the student sees their details and sets a password. */
 export default function Activate() {
@@ -57,7 +57,7 @@ export default function Activate() {
               : <Link to="/forgot-password" className="btn btn-primary btn-block">Send me a new link</Link>}
           </>
         ) : !invite ? (
-          <div className="center"><span className="spinner" aria-label="Checking your link" /></div>
+          <div role="status" aria-label="Checking your link"><Bone w="80%" /><div className="sk-gap" /><Skeleton rows={2} variant="form" /></div>
         ) : (
           <>
             <p className="muted">
@@ -74,7 +74,7 @@ export default function Activate() {
             <PasswordField label="Confirm password" autoComplete="new-password" value={form.confirm}
               onChange={(e) => setForm({ ...form, confirm: e.target.value })} />
             <button className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? <span className="spinner" aria-label="Saving" /> : 'Set password and sign in'}
+              {busy ? 'Saving…' : 'Set password and sign in'}
             </button>
             <p className="muted small">Details wrong? Ask the library desk to correct them before you continue.</p>
           </>

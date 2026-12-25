@@ -85,7 +85,7 @@ export default function ResourceCalendar() {
     }
   }
 
-  if (!resource) return error ? <Alert>{error}</Alert> : <Skeleton rows={4} />
+  if (!resource) return error ? <Alert>{error}</Alert> : <Skeleton variant="calendar" />
   const schedule = hours?.[resource.area]
   const cal = calendarHours(schedule)
   const bookable = !isStaff && resource.status === 'available' && !user.is_suspended
