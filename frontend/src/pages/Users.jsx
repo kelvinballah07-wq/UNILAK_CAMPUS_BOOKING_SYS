@@ -129,6 +129,8 @@ export default function Users() {
   const [removing, setRemoving] = useState(null) // user whose photo is about to be removed
   const [editing, setEditing] = useState(null) // { user, value, error } for the registration number
   const [adding, setAdding] = useState(false)
+  const [deactivating, setDeactivating] = useState(null) // user about to be deactivated
+  const [showDeactivated, setShowDeactivated] = useState(false)
   const [notice, setNotice] = useState('')
 
   const load = () => api.get('/users').then(({ data }) => setUsers(data)).catch((err) => setError(errorMessage(err)))
@@ -167,11 +169,28 @@ export default function Users() {
     } catch (err) { setError(errorMessage(err)) }
   }
 
+  const deactivate = async () => {
+    try {
+      const { data } = await api.post(`/admin/users/${deactivating.id}/deactivate`)
+      setDeactivating(null)
+      setNotice(data.message)
+      load()
+    } catch (err) { setDeactivating(null); setError(errorMessage(err)) }
+  }
+  const reactivate = async (u) => {
+    try {
+      const { data } = await api.post(`/admin/users/${u.id}/reactivate`)
+      setNotice(data.message)
+      load()
+    } catch (err) { setError(errorMessage(err)) }
+  }
+
   const removePhoto = async () => {
     try { await api.delete(`/users/${removing.id}/photo`); setRemoving(null); load() } catch (err) { setError(errorMessage(err)) }
   }
 
-  const shown = users.filter((u) => !filter || u.role === filter)
+  const deactivatedCount = users.filter((u) => u.deactivated_at).length
+  const shown = users.filter((u) => (!filter || u.role === filter) && (showDeactivated || !u.deactivated_at))
 
   return (
     <>
@@ -182,20 +201,29 @@ export default function Users() {
           <option value="staff">Staff</option><option value="admin">Admins</option>
         </select>
       </PageHeader>
+      {isAdmin && deactivatedCount > 0 && (
+        <label className="check" style={{ marginBottom: 12 }}>
+          <input type="checkbox" checked={showDeactivated} onChange={(e) => setShowDeactivated(e.target.checked)} />
+          Show deactivated accounts ({deactivatedCount})
+        </label>
+      )}
       <Alert kind="success" onClose={() => setNotice('')}>{notice}</Alert>
       <Alert onClose={() => setError('')}>{error}</Alert>
-      <div className="table-wrap"><table>
+      <div className="table-wrap"><table className="users-table">
         <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Score</th><th>Suspended until</th><th /></tr></thead>
         <tbody>
           {shown.map((u) => (
-            <tr key={u.id}>
+            <tr key={u.id} className={u.deactivated_at ? 'row-deactivated' : ''}>
               <td>
                 <div className="person">
                   <Avatar user={u} size={36} />
                   <div>
                     <strong>{u.full_name}</strong>
                     <div className="muted small">{u.reg_number}</div>
-                    {!u.activated && (
+                    {u.deactivated_at && (
+                      <span className="badge badge-off" title={`Deactivated ${fmtDateTime(u.deactivated_at)}`}>Deactivated</span>
+                    )}
+                    {!u.activated && !u.deactivated_at && (
                       <span className="badge badge-pending" title={u.invited_at ? `Invited ${fmtDateTime(u.invited_at)}` : 'Not invited yet'}>
                         Invited, not set up yet
                       </span>
@@ -222,7 +250,10 @@ export default function Users() {
                 {isAdmin && u.role === 'student' && (
                   <button className="btn btn-small btn-ghost" onClick={() => setEditing({ user: u, value: u.reg_number || '', error: '' })}>Edit ID</button>
                 )}
-                {isAdmin && !u.activated && <button className="btn btn-small btn-ghost" onClick={() => resendInvite(u)}>Resend invite</button>}
+                {isAdmin && u.id !== me.id && (u.deactivated_at
+                  ? <button className="btn btn-small btn-primary" onClick={() => reactivate(u)}>Reactivate</button>
+                  : <button className="btn btn-small btn-ghost btn-danger-text" onClick={() => setDeactivating(u)}>Deactivate</button>)}
+                {isAdmin && !u.activated && !u.deactivated_at && <button className="btn btn-small btn-ghost" onClick={() => resendInvite(u)}>Resend invite</button>}
                 {isAdmin && u.is_suspended && <button className="btn btn-small btn-primary" onClick={() => lift(u)}>Lift suspension</button>}
                 {isAdmin && u.photo_url && u.id !== me.id && <button className="btn btn-small btn-ghost" onClick={() => setRemoving(u)}>Remove photo</button>}
               </td>
@@ -230,6 +261,22 @@ export default function Users() {
           ))}
         </tbody>
       </table></div>
+      {deactivating && (
+        <Modal title={`Deactivate ${deactivating.full_name}?`} onClose={() => setDeactivating(null)}>
+          <div className="person person-row"><Avatar user={deactivating} size={40} />
+            <div><strong>{deactivating.full_name}</strong><div className="muted small">{deactivating.reg_number || deactivating.email}</div></div>
+          </div>
+          <ul className="consequences">
+            <li>They are signed out and can no longer sign in or book.</li>
+            <li>Their upcoming bookings are cancelled, and students waiting for those times are told.</li>
+            <li>Their history, score and penalties are kept. You can reactivate the account at any time.</li>
+          </ul>
+          <div className="modal-actions">
+            <button className="btn btn-ghost" onClick={() => setDeactivating(null)} autoFocus>Keep active</button>
+            <button className="btn btn-danger" onClick={deactivate}>Deactivate account</button>
+          </div>
+        </Modal>
+      )}
       {adding && <AddStudents onClose={() => setAdding(false)} onDone={(msg) => { setNotice(msg); load() }} />}
       {editing && (
         <Modal title="Registration number" onClose={() => setEditing(null)}>

@@ -180,6 +180,9 @@ Users page. Staff without a department handle both areas until one is set.
   account and penalties cannot be escaped with a second one. The admin adds students one at a time or uploads a
   CSV class list (Full name, Registration number, Email) on the Users page; each student gets an invitation email
   with a link to set their password (valid 72 hours, usable once). Registration numbers and emails are unique.
+- **Deactivating accounts.** Accounts are never deleted. The admin can deactivate one (for example a student who
+  has left): it is signed out at once, cannot sign in or book, and its upcoming bookings are cancelled and offered
+  to the waiting list. Its history, score and penalties are kept, and Reactivate restores it unchanged.
   Links last 24 hours, and a new one can be requested.
 - **Forgot and reset password** by email. Reset links last 60 minutes and work only once.
 - Passwords are stored as salted hashes. Password strength is shown while typing. Sign-in uses JWT
@@ -588,6 +591,8 @@ All endpoints start with `/api` and return JSON. Signed-in requests send `Author
 | POST | /admin/students | admin | Add one student and email the invitation |
 | POST | /admin/students/import | admin | Add students from a CSV class list |
 | POST | /admin/users/{id}/invite | admin | Send the invitation again |
+| POST | /admin/users/{id}/deactivate | admin | Turn an account off: signs it out, cancels upcoming bookings, keeps its history |
+| POST | /admin/users/{id}/reactivate | admin | Turn a deactivated account back on, with the same history and score |
 | POST | /auth/verify-email, /auth/resend-verification | anyone | Confirm the email (signs in), send a new link |
 | POST | /auth/login | anyone | Sign in (returns a token); refused until the email is confirmed |
 | POST | /auth/forgot-password, /auth/reset-password | anyone | Email a reset link, set a new password |

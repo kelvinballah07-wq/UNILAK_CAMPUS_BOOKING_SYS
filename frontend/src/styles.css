@@ -405,8 +405,10 @@ tbody tr:nth-child(6) { animation-delay: 125ms; } tbody tr:nth-child(7) { animat
 tbody tr:nth-child(8) { animation-delay: 175ms; } tbody tr:nth-child(n + 9) { animation-delay: 200ms; }
 tbody tr:hover { background: var(--blue-tint); }
 tr:last-child td { border-bottom: 0; }
-td.actions { text-align: right; white-space: nowrap; }
-td.actions .btn { margin-left: 6px; }
+td.actions { text-align: right; }
+td.actions .btn { margin: 3px 0 3px 6px; white-space: nowrap; }
+/* Pages with several actions per row: buttons wrap instead of widening the table */
+.users-table td.actions { min-width: 200px; max-width: 260px; }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 td select { width: auto; padding: 5px 8px; }
 .row-overdue td { background: var(--bad-soft); }
@@ -1007,3 +1009,11 @@ label .duration { margin-top: 4px; }
 .invite-details dd { margin: 0; font-weight: 600; }
 .import-skipped { max-height: 220px; overflow-y: auto; margin: 0; padding-left: 18px; font-size: 0.9rem; }
 .import-skipped li { margin: 4px 0; }
+
+/* Deactivated accounts */
+.badge-off { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.row-deactivated td { opacity: 0.6; }
+.row-deactivated td.actions { opacity: 1; }
+.btn-danger-text { color: var(--bad); }
+.consequences { margin: 4px 0 8px; padding-left: 20px; line-height: 1.55; }
+.consequences li { margin: 4px 0; }

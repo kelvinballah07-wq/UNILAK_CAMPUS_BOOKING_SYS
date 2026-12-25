@@ -50,7 +50,9 @@ def create_app(config_overrides=None):
 
     @jwt.user_lookup_loader
     def load_user(_header, payload):
-        return db.session.get(User, int(payload["sub"]))
+        user = db.session.get(User, int(payload["sub"]))
+        # A deactivated account is signed out everywhere on its next request
+        return None if user is None or user.deactivated_at else user
 
     @jwt.unauthorized_loader
     def missing_token(reason):
@@ -289,6 +291,7 @@ def create_app(config_overrides=None):
                 # Accounts made by an administrator; existing accounts count as already set up
                 ("users", "activated", "BOOLEAN NOT NULL DEFAULT 1"),
                 ("users", "invited_at", "DATETIME NULL"),
+                ("users", "deactivated_at", "DATETIME NULL"),
             ]
             for table, column, kind in new_columns:
                 if column not in {c["name"] for c in inspect(db.engine).get_columns(table)}:

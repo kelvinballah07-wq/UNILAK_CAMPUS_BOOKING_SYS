@@ -112,7 +112,9 @@ def resend_verification():
     limit("email", rules.EMAIL_REQUESTS_PER_IP, 60 * 60)
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
-    if user and not user.activated:
+    if user and user.deactivated_at:
+        pass  # same answer as for an unknown address; no email
+    elif user and not user.activated:
         send_invitation(user)
         db.session.commit()
     elif user and not user.email_verified:
@@ -143,6 +145,9 @@ def login():
                 user.failed_logins = 0
             db.session.commit()
         raise ApiError("Incorrect email or password.", 401)
+    if user.deactivated_at:
+        raise ApiError("This account has been deactivated. Please contact the library desk.",
+                       403, "account_deactivated")
     if user.failed_logins or user.locked_until:
         user.failed_logins = 0
         user.locked_until = None
@@ -158,6 +163,8 @@ def forgot_password():
     limit("email", rules.EMAIL_REQUESTS_PER_IP, 60 * 60)
     email = ((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
+    if user and user.deactivated_at:
+        user = None  # same answer as for an unknown address; no email
     if user and not user.activated:
         # Not set up yet: a fresh invitation does the same job as a reset link
         send_invitation(user)

@@ -17,6 +17,6 @@ def notify_staff(message, kind="info", area=None, include_admins=True):
     include_admins is True, receive notices for both areas.
     """
     roles = ("staff", "admin") if include_admins else ("staff",)
-    for user in User.query.filter(User.role.in_(roles)).all():
+    for user in User.query.filter(User.role.in_(roles), User.deactivated_at.is_(None)).all():
         if area is None or user.role == "admin" or user.area_scope in (None, area):
             notify(user.id, message, kind)

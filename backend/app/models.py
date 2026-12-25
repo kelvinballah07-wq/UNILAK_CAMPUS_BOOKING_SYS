@@ -49,6 +49,9 @@ class User(db.Model):
     # password from the invitation email, which also proves the email address.
     activated = db.Column(db.Boolean, nullable=False, default=True)
     invited_at = db.Column(db.DateTime)
+    # Set by an administrator when the account is turned off (student left, account misused).
+    # The account and its history stay; it cannot sign in or book until reactivated.
+    deactivated_at = db.Column(db.DateTime)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
     email_verified_at = db.Column(db.DateTime)
     # Changes every time a new photo is uploaded, so browsers never show an old one.
@@ -96,6 +99,7 @@ class User(db.Model):
             "email_verified": self.email_verified,
             "activated": self.activated,
             "invited_at": iso(self.invited_at),
+            "deactivated_at": iso(self.deactivated_at),
             "photo_url": f"/api/photos/{self.photo_key}" if self.photo_key else None,
             "created_at": iso(self.created_at),
         }

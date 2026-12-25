@@ -261,3 +261,53 @@ def resend_invite(user_id):
         raise ApiError("The invitation email could not be sent. Try again later.", 503)
     db.session.commit()
     return jsonify({"message": f"Invitation sent to {user.email}.", "user": user.to_dict()})
+
+
+# ---------- Deactivate and reactivate accounts ----------
+
+@bp.post("/admin/users/<int:user_id>/deactivate")
+@admin_required
+def deactivate_user(user_id):
+    """Turn an account off without deleting it: history, score and penalties are kept."""
+    from ..models import Booking, WaitlistEntry
+    from ..services import waitlist
+    user = _user(user_id)
+    if user.id == current_user.id:
+        raise ApiError("You cannot deactivate your own account.", 400)
+    if user.deactivated_at:
+        raise ApiError("This account is already deactivated.", 409)
+    out = Booking.query.filter_by(user_id=user.id, status="checked_out").count()
+    if out:
+        raise ApiError(f"{user.full_name} still has {out} item{'s' if out != 1 else ''} checked out. "
+                       "Check them in at the desk first.", 409)
+    now = utcnow()
+    cancelled = 0
+    upcoming = Booking.query.filter(Booking.user_id == user.id,
+                                    Booking.status.in_(("pending", "approved")),
+                                    Booking.end_time > now).all()
+    for booking in upcoming:
+        booking.status = "cancelled"
+        booking.decision_note = f"Cancelled because the account was deactivated by {current_user.full_name}"
+        waitlist.slot_freed(booking.resource, booking.start_time, booking.end_time)
+        cancelled += 1
+    WaitlistEntry.query.filter(WaitlistEntry.user_id == user.id,
+                               WaitlistEntry.status.in_(("waiting", "notified"))
+                               ).update({"status": "cancelled"}, synchronize_session=False)
+    user.deactivated_at = now
+    db.session.commit()
+    return jsonify({"user": user.to_dict(), "cancelled_bookings": cancelled,
+                    "message": f"{user.full_name}'s account is deactivated"
+                               + (f" and {cancelled} upcoming booking{'s were' if cancelled != 1 else ' was'} cancelled."
+                                  if cancelled else ".")})
+
+
+@bp.post("/admin/users/<int:user_id>/reactivate")
+@admin_required
+def reactivate_user(user_id):
+    user = _user(user_id)
+    if not user.deactivated_at:
+        raise ApiError("This account is already active.", 409)
+    user.deactivated_at = None
+    db.session.commit()
+    return jsonify({"user": user.to_dict(),
+                    "message": f"{user.full_name}'s account is active again, with the same history and score."})

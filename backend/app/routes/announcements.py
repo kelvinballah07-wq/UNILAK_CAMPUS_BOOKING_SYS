@@ -85,7 +85,7 @@ def create_announcement():
     db.session.flush()
 
     # Every student gets it in the notification bar, with the sender's name and photo
-    students = User.query.filter(User.role == "student").all()
+    students = User.query.filter(User.role == "student", User.deactivated_at.is_(None)).all()
     label = AUDIENCE_LABELS[audience]
     db.session.bulk_save_objects([
         Notification(user_id=s.id, kind="announcement", message=f"{label}: {title}"[:255],
